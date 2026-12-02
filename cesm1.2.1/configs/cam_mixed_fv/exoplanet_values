@@ -1,0 +1,20 @@
+# exoplanet_values -- cam_mixed_fv
+#
+# Values this config gives exoplanet_mod.F90 that differ from the shared file,
+# cesm1.2.1/SourceMods/src.share/exoplanet_mod.F90. install_sourcemods.sh writes
+# them into the case's copy, $CASEROOT/SourceMods/src.share/exoplanet_mod.F90.
+# Format: one "name = value" per line, value in Fortran syntax; "#" starts a
+# comment. Each name must be a parameter declared once in the shared file.
+#
+# cam_mixed_fv ships modern Earth: Earth's continents, O2, and Earth's ozone
+# (prescribed_ozone_file in user_nl_cam).
+
+# Modern-Earth O2. Composition only; N2 is reduced to keep total pressure.
+exo_o2bar        = 0.2095_r8
+
+# REQUIRED with ozone. Ozone makes a stratospheric temperature inversion, and
+# convection allowed above the tropopause is numerically unstable: keep the
+# limit at NCAR's 4000 Pa (40 mb) whenever the ozone file is not a zeroVMR
+# file. Without ozone, 5 Pa (the shared default) is fine. See
+# instructions/adding_oxygen_ozone.txt.
+exo_convect_plim = 4.e3_r8

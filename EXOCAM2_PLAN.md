@@ -1,6 +1,6 @@
 # ExoCAM 2.0 — plan
 
-**Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23. Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. This is the working plan; edit it as decisions land.
+**Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23; step 5 done 2026-12-02, verified by identical install output and casemgr scripts. Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. This is the working plan; edit it as decisions land.
 
 ## Decisions
 
@@ -15,6 +15,13 @@
   `refactor`, ExoRT `refactor` and casemgr `v2` are released together, and a
   new user must be able to install and run them from the docs, as with the
   original ExoCAM. Working code alone is not enough. Phase 4 holds the items.
+- **No compatibility across versions** (author, 2026-12-02). There are two
+  pairs: v1 is ExoCAM 1.x with ExoRT 1.x, and v2 is ExoCAM 2.0 with ExoRT 2.0.
+  Neither mixes with the other, and 2.0 need not run 1.x cases. Until the
+  release, v2 lives on the `refactor` branches: the worktrees
+  `~/Research/models/ExoCAM-refactor` and `ExoRT-refactor` here, the clones
+  `/gpfsm/dnb33/etwolf/models/ExoCAM-refactor` and `ExoRT-refactor` on
+  Discover, and casemgr `v2` (local worktree `repos/exocam-casemgr-v2`).
 - **Released together with ExoRT 2.0.** Until that day, ExoCAM 1.x with
   ExoRT 1.x (`v1.1.0`, `n68equiv`) stays the public pair, and ExoRT `main`
   stays v1.
@@ -180,12 +187,28 @@ cesm1.2.1/
    | `do_exo_lnd_q2m_gridbox` | .false. | .true. | .false. |
 
    The land values are read only by CLM, so aqua never sees them. Move one
-   file to `SourceMods/src.share/`, with the aqua values as defaults. Each
-   config's README lists its overrides for a manual setup. casemgr applies them
-   from the registry (`cesm_config.<type>`), under the matrix values, which
-   win. Whether mixed should simply take land's CLM values is a science choice
-   for the author; it is not part of this step, since it changes mixed's answer.
-   **BFB:** all three reg0 baselines, built through casemgr.
+   file to `SourceMods/src.share/`, with the aqua values as defaults. Whether
+   mixed should simply take land's CLM values is a science choice for the
+   author; it is not part of this step, since it changes mixed's answer.
+
+   **Done 2026-12-02.** Each config's differences live in ExoCAM, not in the
+   casemgr registry: `configs/<cfg>/exoplanet_values` holds `name = value`
+   lines, each with its reason, and `install_sourcemods.sh` writes them into
+   the case's copy. It checks every name first: declared exactly once, a
+   constant and not a derived expression, set once. aqua's file is empty, land
+   sets the four CLM values, and mixed sets `exo_o2bar` and `exo_convect_plim`.
+   The file records `exo_convect_plim = 4000 Pa` as **required by mixed's
+   ozone**, not as a preference. casemgr `v2` gets its newcase template by
+   running the same installer (`config_exoplanet_template`), and matrix values
+   still win over it. casemgr already refuses ozone with
+   `exo_convect_plim < 4000 Pa` (`OZONE_CONVECT_PLIM_FLOOR`); step 6 adds the
+   same check to the ExoCAM installer for manual setups.
+   **BFB, shown without a run:** for every config the installed SourceMods
+   tree is identical to the old one, file for file, and each
+   `exoplanet_mod.F90` is byte-identical to the old per-config copy. casemgr
+   `v2` generates byte-identical build scripts from the old and the new tree
+   for aqua, land, mixed, and mixed with a matrix `exo_convect_plim`. The
+   compiled source is therefore unchanged, and so are the answers.
 6. **Shared namelists** (added 2026-11-23, author; the 2024 precursor's other
    half). Today each config ships its own `user_nl_*` files. They differ for
    real reasons and from drift:
@@ -209,7 +232,7 @@ cesm1.2.1/
    `lnd_in` must match its reg0 case's (ignoring comments, order and the
    case-name strings), and the reg0 restarts must match bit for bit.
 
-   With steps 5 and 6 done, a config is its `COMPONENTS` line, its namelist
+   With steps 5 and 6 done, a config is its `COMPONENTS` line, its `exoplanet_values`, its namelist
    overlay and its README.
 
 **Phase 1 status (2026-11-22):** steps 1–4 committed on `refactor`
@@ -438,8 +461,13 @@ variables, not parameters.
 - **The front door for a new user:** casemgr's matrix workflow (generate →
   make → submit), or a thin single-case command on top of it, like the
   precursor's `config_exocam.py`?
-- **Backwards compatibility after 2.0** (author unsure, 2026-11-23). casemgr's
-  `package_roots` works in either direction: after the release it can send
-  1.x packages to a v1 checkout. Open: how long 1.x cases stay supported,
-  whether ExoCAM keeps a `v1` branch as ExoRT will, and whether a case should
-  snapshot its ExoRT bundle (precursor note above).
+- ~~Backwards compatibility after 2.0~~ Settled 2026-12-02: none; v1 and v2
+  are separate pairs (Decisions).
+- **How v1 and v2 coexist on GitHub** (author, 2026-12-02): two repos per
+  model, or the same repos with v1 frozen? Recommendation: keep the repos
+  (their history, citations, issues and DOIs stay put). At the release, branch
+  `v1` from `main` at the last 1.x commit, tag it, and merge `refactor` into
+  `main`. 1.x fixes go to `v1` only, for as long as the 1.x production runs
+  need them. ExoRT already plans a `v1` branch; casemgr `main`/`v2` follow the
+  same pattern. Still open: whether a case should snapshot its ExoRT bundle
+  (precursor note above).

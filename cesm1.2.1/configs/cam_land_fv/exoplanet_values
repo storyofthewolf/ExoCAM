@@ -1,0 +1,14 @@
+# exoplanet_values -- cam_land_fv
+#
+# Values this config gives exoplanet_mod.F90 that differ from the shared file,
+# cesm1.2.1/SourceMods/src.share/exoplanet_mod.F90. install_sourcemods.sh writes
+# them into the case's copy, $CASEROOT/SourceMods/src.share/exoplanet_mod.F90.
+# Format: one "name = value" per line, value in Fortran syntax; "#" starts a
+# comment. Each name must be a parameter declared once in the shared file.
+
+# Dry land planet: the CLM values of 1.x cam_land_fv. cam_mixed_fv keeps the
+# shared (near-stock CLM) values; see the comments in exoplanet_mod.F90.
+exo_lnd_watmin         = 1.0e-15_r8
+exo_lnd_emis_soil      = 1.0_r8
+exo_lnd_emis_snow      = 1.0_r8
+do_exo_lnd_q2m_gridbox = .true.

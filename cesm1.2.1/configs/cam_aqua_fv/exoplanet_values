@@ -1,0 +1,10 @@
+# exoplanet_values -- cam_aqua_fv
+#
+# Values this config gives exoplanet_mod.F90 that differ from the shared file,
+# cesm1.2.1/SourceMods/src.share/exoplanet_mod.F90. install_sourcemods.sh writes
+# them into the case's copy, $CASEROOT/SourceMods/src.share/exoplanet_mod.F90.
+# Format: one "name = value" per line, value in Fortran syntax; "#" starts a
+# comment. Each name must be a parameter declared once in the shared file.
+#
+# None: the shared file's values are this config's (no O2, no ozone, 5 Pa
+# convection limit; the CLM values are unused, aqua has no land model).

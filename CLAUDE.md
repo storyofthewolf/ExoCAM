@@ -21,6 +21,8 @@ There is no build system, test suite, lint config, or CI in this repo. "Running 
 
 `cesm1.2.1/configs/<config>/SourceMods/src.share/exoplanet_mod.F90` is the **single source of truth for planet/atmosphere/run parameters**. Almost all "what kind of planet/star/atmosphere" choices live here as `parameter` constants and are baked in at compile time — they override CESM namelist GHG settings when `do_exo_atmconst = .true.` (the default). Editing this file requires rebuilding the case.
 
+On `refactor` (2.0) the FV configs share one copy, `cesm1.2.1/SourceMods/src.share/exoplanet_mod.F90`, holding the `cam_aqua_fv` values. Each FV config's `configs/<config>/exoplanet_values` lists the values where it differs (`name = value`, one per line, with the reason). `install_sourcemods.sh` writes them into the case's copy, and casemgr `v2` builds its newcase template by running that same installer. Change a default in the shared file; change a config's value in its `exoplanet_values`. A value set there must be a constant declared once (the installer refuses a derived parameter such as `exo_n2bar`). `cam_mixed_fv`'s `exo_convect_plim = 4000 Pa` is **required** by its ozone (see "Adding O₂/O₃"), not a free choice.
+
 Key parameter groups (see file comments for full docs):
 - Run options: `do_exo_synchronous`, `do_exo_rt`, `do_exo_atmconst`, `do_carma_exort`, `do_exo_gw`, `exo_convect_plim`, `do_am_fixes`, `do_am_fix_lbl` (AM flags: FV configs only, see below)
 - Radiation: `exo_rad_step`, `do_exo_rt_clearsky`, `do_exo_rt_spectral`, `do_exo_rt_optimize_bands`, `Tmax`
@@ -57,7 +59,7 @@ Each config's `SourceMods/` mirrors CESM component subdirs and only the listed c
 - `src.clm` — land model (land/mixed configs)
 - `src.drv` — coupler (`ccsm_comp_mod.F90`, `seq_flux_mct.F90`)
 
-**On the `refactor` branch (ExoCAM 2.0, Phase 1), the FV configs share one tree.** `cesm1.2.1/SourceMods/` holds every file that is identical across the FV configs using its component (51 files). `configs/cam_{aqua,land,mixed}_fv/SourceMods/` hold only that config's own files (`exoplanet_mod.F90` and the files that still differ), and each config's `COMPONENTS` file lists which `src.*` directories it installs. `cesm1.2.1/install_sourcemods.sh <config> $CASEROOT/SourceMods` assembles a case. It refuses a file present in both layers, so each file has exactly one home. Edit a shared file once, in `cesm1.2.1/SourceMods/`. `cam_aqua_se` and `circumbinary` are untouched and keep full per-config SourceMods.
+**On the `refactor` branch (ExoCAM 2.0, Phase 1), the FV configs share one tree.** `cesm1.2.1/SourceMods/` holds every file that is identical across the FV configs using its component (59 source files, `exoplanet_mod.F90` included). Since Phase 1 step 5 no FV config has SourceMods of its own: it is its `COMPONENTS` file (which `src.*` directories it installs), its `exoplanet_values`, its `namelist_files/` and its README. The installer still accepts a `configs/<config>/SourceMods/` overlay layer. `cesm1.2.1/install_sourcemods.sh <config> $CASEROOT/SourceMods` assembles a case. It refuses a file present in both layers, so each file has exactly one home. Edit a shared file once, in `cesm1.2.1/SourceMods/`. `cam_aqua_se` and `circumbinary` are untouched and keep full per-config SourceMods.
 
 On `main` (1.x) there is no shared copy: apply a change to `exoplanet_mod.F90` or other shared SourceMods **to every config that contains the file**, as commit `019c2d3` and the 2026-04-29 NH₃/CO additions did.
 

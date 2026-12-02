@@ -14,6 +14,12 @@
 # layout. A file present in both layers is an error, not an override: each
 # file has exactly one home.
 #
+# Then the config's values (configs/CONFIG/exoplanet_values, "name = value"
+# per line) are written into DEST/src.share/exoplanet_mod.F90. exoplanet_mod
+# is one shared file; a config differs from it only in these values. Every
+# name must be a parameter declared exactly once, with a single-token value
+# (not a derived expression); all are checked before anything is copied.
+#
 # Existing files in DEST are overwritten; nothing is deleted.
 
 set -eu
@@ -65,6 +71,50 @@ if [ -d "$cfgdir/SourceMods" ]; then
   done
 fi
 
+# The config's exoplanet_mod.F90 values: parse and check them all first.
+values=$cfgdir/exoplanet_values
+exo_rel=src.share/exoplanet_mod.F90
+exo_src=$shared/$exo_rel
+[ -f "$cfgdir/SourceMods/$exo_rel" ] && exo_src=$cfgdir/SourceMods/$exo_rel
+# A declaration of NAME whose value is one token, optionally followed by a comment.
+decl() { printf '^[^!]*parameter[[:space:]]*::[[:space:]]*%s[[:space:]]*=' "$1"; }
+assignments=
+if [ -f "$values" ]; then
+  case " $comps " in
+    *" share "*) ;;
+    *) echo "ERROR: $values exists but COMPONENTS does not list 'share'." >&2; exit 1 ;;
+  esac
+  [ -f "$exo_src" ] || { echo "ERROR: $exo_src not found." >&2; exit 1; }
+  seen=" "
+  assignments=$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$values")
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    name=$(printf '%s' "${line%%=*}" | tr -d ' \t')
+    value=$(printf '%s' "${line#*=}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+    case $line in *=*) ;; *) name= ;; esac
+    if ! printf '%s' "$name" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*$' \
+       || [ -z "$value" ] || printf '%s' "$value" | grep -q '[[:space:]|&\\!]'; then
+      echo "ERROR: $values: cannot read '$line' (want: name = value, one token)." >&2
+      exit 1
+    fi
+    case $seen in *" $name "*)
+      echo "ERROR: $values sets $name twice." >&2; exit 1 ;;
+    esac
+    seen="$seen$name "
+    ndecl=$(grep -cE "$(decl "$name")" "$exo_src" || true)
+    if [ "$ndecl" -ne 1 ]; then
+      echo "ERROR: $values sets $name, declared $ndecl times in $exo_src (need 1)." >&2
+      exit 1
+    fi
+    if ! grep -Eq "$(decl "$name")[[:space:]]*[^[:space:]!]+[[:space:]]*(!.*)?\$" "$exo_src"; then
+      echo "ERROR: $values sets $name, whose value in $exo_src is an expression, not a constant." >&2
+      exit 1
+    fi
+  done <<EOF
+$assignments
+EOF
+fi
+
 n=0
 for comp in $comps; do
   mkdir -p "$dest/src.$comp"
@@ -77,4 +127,21 @@ for comp in $comps; do
     done
   done
 done
-echo "install_sourcemods: $config -> $dest ($n files; components: $comps)"
+
+# Write the values into the case's copy, replacing only the value token, so
+# spacing and trailing comments stay as in the shared file.
+nv=0
+if [ -n "$assignments" ]; then
+  exo=$dest/$exo_rel
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    name=$(printf '%s' "${line%%=*}" | tr -d ' \t')
+    value=$(printf '%s' "${line#*=}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+    sed -E "s|($(decl "$name")[[:space:]]*)[^[:space:]!]+|\\1$value|" "$exo" > "$exo.tmp"
+    mv "$exo.tmp" "$exo"
+    nv=$((nv + 1))
+  done <<EOF
+$assignments
+EOF
+fi
+echo "install_sourcemods: $config -> $dest ($n files; $nv exoplanet_mod values; components: $comps)"
