@@ -118,18 +118,20 @@ STEP 4:  Link ExoRT radiative transfer model and set configure options
 
 STEP 5:  Copy SourceMods and namelist files to your case
 
-  For the FV configs (cam_aqua_fv, cam_land_fv, cam_mixed_fv), install the
-  SourceMods with the script, which copies the shared tree
-  ../ExoCAM/cesm1.2.1/SourceMods and then the config's own files:
+  For the FV configs (cam_aqua_fv, cam_land_fv, cam_mixed_fv), install with
+  the two scripts, in this order. The first copies the shared tree
+  ../ExoCAM/cesm1.2.1/SourceMods and writes the config's exoplanet_values into
+  src.share/exoplanet_mod.F90; the second writes the shared namelists
+  (../ExoCAM/cesm1.2.1/namelist_files) followed by the config's own lines, and
+  refuses ozone with too low a convection limit:
 
     ../ExoCAM/cesm1.2.1/install_sourcemods.sh $model_config $CASEROOT/SourceMods
+    ../ExoCAM/cesm1.2.1/install_namelists.sh  $model_config $CASEROOT
 
   For the other configs (cam_aqua_se, circumbinary), copy the SourceMods
   directory from ../ExoCAM/cesm1.2.1/configs/$model_config to your case
-  directory ($CASEROOT), as before.
-
-  Copy namelist files from ../ExoCAM/cesm1.2.1/configs/$model_config/namelist_files/* to
-  your case directory ($CASEROOT)
+  directory ($CASEROOT), and the files in its namelist_files/ to $CASEROOT,
+  as before.
 
   open the namelist files (user_*) and change the paths to initial files to
   match the location of your ExoCAM distribution.

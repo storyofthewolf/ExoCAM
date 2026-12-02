@@ -22,7 +22,9 @@ xmlchange CAM_CONFIG_OPTS="-nlev 40 -phys cam4 -usr_src $EXORT_PATH/ExoRT/3dmode
 install SourceMods into your $Case directory (shared tree, with this config's
 exoplanet_values written into src.share/exoplanet_mod.F90):
      $EXOCAM/cesm1.2.1/install_sourcemods.sh cam_aqua_fv $CASEROOT/SourceMods
-copy namelist files into your $Case directory
+install namelists into your $Case directory (shared files + this config's lines;
+after SourceMods, since its ozone check reads exoplanet_mod.F90):
+     $EXOCAM/cesm1.2.1/install_namelists.sh cam_aqua_fv $CASEROOT
      for "MG" clouds, uncomment blocks in user_nl_cam
 
 

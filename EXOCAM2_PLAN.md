@@ -1,6 +1,6 @@
 # ExoCAM 2.0 — plan
 
-**Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23; step 5 done 2026-12-02, verified by identical install output and casemgr scripts. Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. This is the working plan; edit it as decisions land.
+**Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23; steps 5 and 6 done 2026-12-02, verified locally (identical installed files and settings, identical casemgr cases); the Discover namelist check for step 6 is still to run. Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. This is the working plan; edit it as decisions land.
 
 ## Decisions
 
@@ -232,6 +232,55 @@ cesm1.2.1/
    `lnd_in` must match its reg0 case's (ignoring comments, order and the
    case-name strings), and the reg0 restarts must match bit for bit.
 
+   **Done 2026-12-02.** Author's calls:
+   - `cldfrc_rhminl = 0.88` stays in mixed (an ad hoc tuning of about 1 K)
+     until new Earth baselines are made;
+   - `SOLS`, `SOLL`, `SOLSD`, `SOLLD` join every `fincl1` (ExoRT 2.0 registers
+     them for every config);
+   - the n68/n28 spectral blocks become one commented 84-band block (the eight
+     `F*_toa_int01..84` families, as the n68 block had).
+
+   **`orb_iyear`** stays in each overlay, so the shared `user_nl_cpl` sets
+   only `orb_mode`. Aqua and land use −1: the orbit comes from
+   `exo_eccen`/`exo_obliq`/`exo_mvelp`. Mixed uses 2000, Earth's orbit for that
+   year (Berger), which **ignores** those three parameters, as its overlay
+   comment says. casemgr `v2` warns when a matrix sets one of them on a case
+   whose `user_nl_cpl` has `orb_iyear >= 0` (author, 2026-12-02: a warning,
+   keeping CESM's native Earth-orbit calculator).
+
+   Layout:
+   - `cesm1.2.1/namelist_files/` holds `user_nl_cam`, `_cpl`, `_cice`,
+     `_docn`, `_clm` and `_rtm`;
+   - each config's `namelist_files/` keeps its surface inputs (`ncdata`,
+     `bnd_topo`, CICE grid, docn domain, the streams file, `finidat`,
+     `fsurdat`), the ozone block, `orb_iyear` and, for mixed,
+     `cldfrc_rhminl`;
+   - land's ozone quote is fixed.
+
+   `install_namelists.sh` writes each `user_nl_*` as the shared file followed
+   by the config's lines (a shared file only for a component in
+   `COMPONENTS`). It refuses a variable set twice (case-insensitive, across
+   or within the layers), a config file for an unused component, an unknown
+   `user_nl_*`, and ozone with `exo_convect_plim < 4000 Pa` in the case's
+   installed `exoplanet_mod.F90`. casemgr `v2` runs it after
+   `install_sourcemods.sh`, and falls back to `cp` for a 1.x tree.
+   `diff.py` compares a case's namelists against the installer's output.
+
+   **Verified locally:**
+   - every variable in every installed `user_nl_*` is identical to the old
+     per-config file, apart from the four new `fincl1` fields (aqua, mixed)
+     and land's ozone-path quote;
+   - the streams files are byte-identical;
+   - casemgr's STEP 2–3, run for real against the old and the new tree (aqua,
+     land, mixed, and mixed with a matrix `exo_convect_plim`), leave
+     identical SourceMods and identical namelist settings, apart from the
+     `fincl1` fields; casemgr overwrites land's ozone path anyway.
+
+   **Still to run on Discover:** `preview_namelists` on the three configs,
+   which needs no compile, to compare the generated `*_in` files. Restarts are
+   expected to be identical, since only history output changes, but no run
+   has confirmed it.
+
    With steps 5 and 6 done, a config is its `COMPONENTS` line, its `exoplanet_values`, its namelist
    overlay and its README.
 
@@ -454,6 +503,14 @@ variables, not parameters.
 
 ## Open decisions
 
+- **Simplify the orbital settings (future work, author 2026-12-02).**
+  The orbit is set in two places that interact: `orb_iyear` in
+  `user_nl_cpl` (≥ 0 means Earth's orbit for that year), and
+  `exo_eccen`/`exo_obliq`/`exo_mvelp`, plus `exo_ndays`/`exo_sday`/`exo_porb`,
+  in `exoplanet_mod.F90`. This confuses users. Aim for one place to state the
+  orbit, with Earth's year-N orbit as one option within it, not a switch that
+  silently overrides the exoplanet parameters. Not part of 2.0; casemgr's
+  warning covers the trap until then.
 - ~~Tag ExoCAM `v1.1.0` now, or go straight to 2.0?~~ Tagged 2026-11-21.
 - CARMA: an add-on directory, or part of the single tree behind a switch?
 - The runtime `user_nl_exo` (Phase 2, deferred past 2.0): design, then casemgr in tandem.

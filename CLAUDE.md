@@ -59,7 +59,7 @@ Each config's `SourceMods/` mirrors CESM component subdirs and only the listed c
 - `src.clm` — land model (land/mixed configs)
 - `src.drv` — coupler (`ccsm_comp_mod.F90`, `seq_flux_mct.F90`)
 
-**On the `refactor` branch (ExoCAM 2.0, Phase 1), the FV configs share one tree.** `cesm1.2.1/SourceMods/` holds every file that is identical across the FV configs using its component (59 source files, `exoplanet_mod.F90` included). Since Phase 1 step 5 no FV config has SourceMods of its own: it is its `COMPONENTS` file (which `src.*` directories it installs), its `exoplanet_values`, its `namelist_files/` and its README. The installer still accepts a `configs/<config>/SourceMods/` overlay layer. `cesm1.2.1/install_sourcemods.sh <config> $CASEROOT/SourceMods` assembles a case. It refuses a file present in both layers, so each file has exactly one home. Edit a shared file once, in `cesm1.2.1/SourceMods/`. `cam_aqua_se` and `circumbinary` are untouched and keep full per-config SourceMods.
+**On the `refactor` branch (ExoCAM 2.0, Phase 1), the FV configs share one tree.** `cesm1.2.1/SourceMods/` holds every file that is identical across the FV configs using its component (59 source files, `exoplanet_mod.F90` included). Since Phase 1 steps 5–6 no FV config has SourceMods of its own: it is its `COMPONENTS` file (which `src.*` directories it installs), its `exoplanet_values`, its `namelist_files/` overlay (see "Namelist file conventions") and its README. The installer still accepts a `configs/<config>/SourceMods/` overlay layer. `cesm1.2.1/install_sourcemods.sh <config> $CASEROOT/SourceMods` assembles a case. It refuses a file present in both layers, so each file has exactly one home. Edit a shared file once, in `cesm1.2.1/SourceMods/`. `cam_aqua_se` and `circumbinary` are untouched and keep full per-config SourceMods.
 
 On `main` (1.x) there is no shared copy: apply a change to `exoplanet_mod.F90` or other shared SourceMods **to every config that contains the file**, as commit `019c2d3` and the 2026-04-29 NH₃/CO additions did.
 
@@ -78,6 +78,14 @@ Adding a new gas absorber to the ExoRT 3-D interface requires parallel edits in 
 ## Namelist file conventions
 
 Each `cesm1.2.1/configs/<config>/namelist_files/` holds `user_nl_cam`, `user_nl_cpl`, plus `user_nl_cice` / `user_nl_docn` / `user_docn.streams.txt.som` for ocean configs. Paths inside (`ncdata`, `bnd_topo`, `gw_drag_file`, `prescribed_ozone_datapath`) are written for Discover (`/discover/nobackup/etwolf/...`) — **users must edit these to point at their local ExoCAM checkout** before running. Same applies to `exo_solar_file` in `exoplanet_mod.F90` and `exort_rootdir` in ExoRT's `sys_rootdir.F90`.
+
+**On `refactor` (2.0) the FV configs share their namelists.** The settings common to all FV configs live once in `cesm1.2.1/namelist_files/`: dynamics, physics options, `gw_drag_file`, output (`fincl1`, plus a commented 84-band spectral block), `orb_mode`, the CICE albedos, `user_nl_rtm`. Each config's `namelist_files/` keeps only its own lines:
+- surface inputs: `ncdata`, `bnd_topo`, the CICE grid, the docn domain and `user_docn.streams.txt.som`, `finidat`/`fsurdat`;
+- the ozone block;
+- `orb_iyear`: −1 for exoplanet cases (the orbit comes from `exo_eccen`/`exo_obliq`/`exo_mvelp`), or 2000 for mixed's modern Earth, which **ignores** those three parameters;
+- mixed's `cldfrc_rhminl = 0.88`, an ad hoc tuning of about 1 K kept until new Earth baselines are made.
+
+`cesm1.2.1/install_namelists.sh <config> $CASEROOT` writes each `user_nl_*` as the shared file followed by the config's lines. Run it after `install_sourcemods.sh`. It refuses a variable set twice (across or within the layers), a config file for a component the config doesn't use, and ozone (a non-zeroVMR `prescribed_ozone_file`) when the case's `exo_convect_plim` is below 4000 Pa. Edit a shared setting once, in `cesm1.2.1/namelist_files/`.
 
 ## Adding O₂/O₃
 
