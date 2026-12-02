@@ -1,6 +1,6 @@
 # ExoCAM 2.0 — plan
 
-**Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23; steps 5 and 6 done 2026-12-02, verified locally (identical installed files and settings, identical casemgr cases); the Discover namelist check for step 6 is still to run. Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. This is the working plan; edit it as decisions land.
+**Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23; steps 5 and 6 done 2026-12-02, verified locally and on Discover (`preview_namelists`: only `fincl1` changes). Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. This is the working plan; edit it as decisions land.
 
 ## Decisions
 
@@ -276,10 +276,15 @@ cesm1.2.1/
      identical SourceMods and identical namelist settings, apart from the
      `fincl1` fields; casemgr overwrites land's ozone path anyway.
 
-   **Still to run on Discover:** `preview_namelists` on the three configs,
-   which needs no compile, to compare the generated `*_in` files. Restarts are
-   expected to be identical, since only history output changes, but no run
-   has confirmed it.
+   **Discover check, 2026-12-02 (exocam-operations `dev/exocam2` row 5):**
+   six sandbox cases were made with `build.py make --no-build`, three from
+   `refactor` at `8a9408d` (before steps 5–6) and three at `7ca30a2`, then
+   `preview_namelists` ran in each. After normalizing root paths and case
+   names, every `CaseDocs` file is identical except `atm_in`'s `fincl1` (+4
+   SOL fields in aqua and mixed) and the log-file timestamps. `drv_in`,
+   `ice_in`, `docn_in`, `lnd_in`, `rof_in` and the streams file are
+   identical, and so are the cases' SourceMods. Only history output changes,
+   so no restart run was made.
 
    With steps 5 and 6 done, a config is its `COMPONENTS` line, its `exoplanet_values`, its namelist
    overlay and its README.
