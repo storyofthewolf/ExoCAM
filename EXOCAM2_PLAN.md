@@ -617,11 +617,13 @@ L40, `exo_ndays = 1.02778`, `exo_sday = 88642.663`, `exo_porb = 687`,
 `exo_surface_gravity = 3.711`, `exo_planet_radius = 3389920`, obliquity 25°;
 2 bar CO₂, `exo_scon = 441.1`). Of the fork's input files,
 `initial_files/mars/atm/` on Discover keeps only
-`paleo_mars_10.0bar_dry.cam.i` and `present_day_mars.cam.i.L30`. **Missing
-anywhere searched** (Discover `dnb33`, `p54`, `nobackup`; local): the CLM
-surface dataset `surfdata_4x5_mars_noglacier_sc21_r0.01_ti250.nc`, the
-topography `mars_topo_tpw_4x5.nc`, and the 2-bar dry ICs. The old paths named
-`/gpfsm/dnb53`, which no longer exists.
+`paleo_mars_10.0bar_dry.cam.i` and `present_day_mars.cam.i.L30`. The full
+set is **in git on `co2_claude_diag`**, `cesm1.2.1/initial_files/mars/{atm,lnd}/`
+(43 files, about 600 MB): the CLM surface datasets (incl.
+`surfdata_4x5_mars_noglacier_sc21_r0.01_ti250.nc`), the topographies (incl.
+`mars_topo_tpw_4x5.nc`), the paleo dry ICs 0.1–8 bar and CLM restarts. The
+fork's namelists name `/gpfsm/dnb53` and `/discover/nobackup` copies that no
+longer exist; take the files from that branch.
 
 **Port inventory (2026-12-02).** The 27 fork-new files were diffed against
 stock CESM 1.2.1. What the port touches, by component:
