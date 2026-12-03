@@ -565,6 +565,39 @@ type and redo each surface's energy balance.
    unconditional `t_grnd = tcond` clamp).
 5. Then docn and cice adapters, for aqua and mixed.
 
+**Step 1 sort (2026-12-02).** The 12 changed files with no CO₂ edits, against
+1.x `cam_land_fv` at `5b64faa`:
+
+| File | Verdict |
+|---|---|
+| `cd_core`, `dyn_comp` | comment-only (commented `D1E5` lines): drop |
+| `dryairm` | `use` name case only: drop |
+| `convect_shallow`, `zm_conv_intr` | stale: hard-coded 5 Pa, before `exo_convect_plim` existed: drop |
+| `physconst` | stale: lacks O₂/C₂H₆; its CO₂ hits are only log lines: drop |
+| `CanopyFluxesMod`, `UrbanMod` | stale `0.61` where 1.x has `zvir` (drop), plus Mars: the extra `temp11m` argument for the fork's `FrictionVelocityMod`, which feeds a 1-m reference temperature `t_ref1m` in `BareGroundFluxesMod` (a Mars lander-height diagnostic) |
+| `stepon` | CO₂ plumbing: passes `cam_in` to `p_d_coupling` (port); the rest is a debug print |
+| `time_manager`, `clm_time_manager`, `zenith`, `seq_flux_mct` | Mars orbit: a `frac_year` from `exo_porb` driving `shr_orb_decl` |
+
+The orbit files go with the fork's `shr_orb_mod`, which replaces CESM's
+series solution with an exact Kepler solve for the solar longitude
+(`shr_orb_findLs`), driven by Mars constants hard-coded in `shr_const_mod`
+(`SHR_CONST_SECDAYD = 88800`, `TPERI`, `LONVE`, `CDVE`), and lowers
+`SHR_ORB_ECCEN_MAX` back to 0.1. 1.x and `refactor` already scale the year by
+`exo_porb` (`dayspy`) with `exo_ve`, so the fork's `frac_year` path is
+superseded; the exact Kepler solve is not, but it is orbit work (Open
+decisions: simplify the orbital settings), not CO₂ condensation. For Mars
+(e = 0.093) CESM's series is accurate to about 10⁻³ rad in true anomaly.
+
+The fork's `shr_const_mod` also carries three groups that are not in 1.x:
+CO₂ ice and frost properties (`exo_densityco2fr`, `exo_co2latsub`, the CO₂
+snow albedos and emissivity, `exo_cpco2ice`, ...), needed by CO₂ condensation
+on any planet; Mars soil properties (`exo_soil*`, `exo_thinfac`); and Mars air
+properties (`SHR_CONST_DVISC`, `SHR_CONST_CBL`, `exo_tkair`).
+
+Port rule that follows: start from the `refactor` version of each file and
+apply only the fork's CO₂ hunks (and the Mars hunks chosen to keep), never the
+fork's file whole; it predates 1.x fixes.
+
 ## Phase 4 — Release (same day for both repos)
 
 1. **Docs.** Rewrite `README.md`, `instructions/general_instructions.txt`,
