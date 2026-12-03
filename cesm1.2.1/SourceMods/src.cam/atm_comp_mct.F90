@@ -794,6 +794,11 @@ CONTAINS
                cam_in(c)%fv(i)   =  x2a_a%rAttr(index_x2a_Sl_fv   , ig)
           if ( associated(cam_in(c)%soilw) ) &
                cam_in(c)%soilw(i) =  x2a_a%rAttr(index_x2a_Sl_soilw, ig)
+          ! ExoCAM CO2 condensation (fields present only with do_exo_condense_co2)
+          if (index_x2a_Faxx_co2dep /= 0) &
+               cam_in(c)%co2dep(i)   =  x2a_a%rAttr(index_x2a_Faxx_co2dep, ig)
+          if (index_x2a_Sx_co2frost /= 0) &
+               cam_in(c)%co2frost(i) =  x2a_a%rAttr(index_x2a_Sx_co2frost, ig)
           dust_ndx = dust_idx1()
           ! check that dust constituents are actually in the simulation
           if (dust_ndx>0) then
@@ -990,6 +995,9 @@ CONTAINS
           end if
           if (index_a2x_Sa_co2diag /= 0) then
              a2x_a%rAttr(index_a2x_Sa_co2diag,ig) = cam_out(c)%co2diag(i) ! atm diagnostic co2
+          end if
+          if (index_a2x_Faxa_co2snow /= 0) then
+             a2x_a%rAttr(index_a2x_Faxa_co2snow,ig) = cam_out(c)%co2snow(i) ! ExoCAM: CO2 snowfall (kg/m2/s)
           end if
 
           ig=ig+1

@@ -653,6 +653,71 @@ that a variable used before it is set fails loudly. Zeroing hides such bugs;
 the 1.x `cam_land_fv` crash (Phase 1, "a NaN converted to an array index")
 may be one of them. Port only the CO₂ initializations, keep stock NaN.
 
+**Port, written 2026-12-02 (steps 1 and part of 2; compile-checked locally,
+not yet built on Discover).** What the code does, and where it departs from
+the inventory above:
+- **Atmosphere** (`src.cam/exo_condense_mod.F90`): the fork's physics with
+  A4 and B1–B4 kept. Every change of air mass goes through one routine,
+  `exo_condense_mass_change`, which keeps each constituent's mass (wet ones by
+  `pdel`, dry ones by `pdeldry`), updates the dry-pressure fields, and rescales
+  `QINI`/`CLDLIQINI`/`CLDICEINI` so `physics_dme_adjust` measures the real
+  water change (leak 2). Snowfall leaves as a rate, `cam_out%co2snow`.
+- **Surface exchange moved into physics.** The fork applied the land's mass
+  change in `dp_coupling` (both MPI branches, A3). That sits inside the window
+  the global energy fixer measures (TEOUT at the end of `tphysac` to TEINP at
+  the next `tphysbc`), so the fixer would read the gas's energy as dynamics
+  error and put it back as heat. `exo_condense_srf_tend` now applies the merged
+  deposition rate in `tphysac` before TEOUT, through the same mass routine.
+  Consequence: `dp_coupling`, `stepon` and `cam_comp` are not ported.
+- **Not needed after all:** `inidat` (stock starts a constituent missing from
+  the IC at zero), `chem_surfvals` (stale), `physics_types` (inf→0 kludges),
+  `cam_diagnostics` (the history fields live in `exo_condense_mod`), and the
+  fork's `co2_lhflx` coupler field (CAM only wrote it to history; the latent
+  heat now stays in the surface's energy balance).
+- **Coupler:** three fields, registered only with `do_exo_condense_co2`, so
+  other cases keep stock field lists, restarts and history: `Faxa_co2snow`
+  (atm → surfaces), `Fall_co2dep` → `Faxx_co2dep` and `Sl_co2frost` →
+  `Sx_co2frost` (surfaces → atm). The coupler matches fields by suffix and
+  weights `F??x_`/`Sx_` by surface fraction, so ice and ocean later add
+  `Faii_`/`Si_` versions with no merge code. **`seq_flds_mod` must be in
+  `src.share`:** CESM builds `drv/shr` into csm_share from
+  `SourceMods/src.share`; the fork's `src.drv` copy was never compiled.
+- **Land** (`src.clm/exo_clm_condense.F90`): the reservoir, its history and its
+  coupler fields live in the module itself, not in `clmtype`, so neither
+  `clmtype` nor `clmtypeInitMod` (nor `clm_atmlnd`) is copied. Hooks:
+  `iniTimeConst` (allocate, history), `clm_driver` (after the soil temperature
+  solve), `restFileMod` (restart; a restart without `CO2FROST` starts bare),
+  `lnd_comp_mct` and `clm_cpl_indices` (coupling). The frost is an enthalpy
+  buffer on the top soil/snow layer: after CLM's temperature solve,
+  E = cv1·(tcond − T1) goes to `shr_condense_co2_frost` as the residual and
+  the layer ends at T1 = tcond − (E − L·dmass)/cv1. Mass and energy both close;
+  no separate flux estimate, so the fork's pft overwrite (C2) is gone. Frost
+  point from the CO₂ partial pressure. Lakes and urban columns get no frost.
+- **Shared tree additions:** stock copies `camsrfexch`, `cam_cpl_indices`,
+  `pkg_cld_sediment` (`getflx` made public), `seq_flds_mod`, `lnd_comp_mct`,
+  `clm_cpl_indices`, `restFileMod`, each with only the lines above. Installed
+  counts: aqua 52, land 63, mixed 69 files. New files mean a clean build.
+- **Local checks:** `exo_condense_mod` and `exo_clm_condense` compile with
+  gfortran `-Wall` against stub modules (scratch, not committed); the frost
+  routine's test passes.
+
+**Still to do in steps 1–2:**
+- the CO₂ row in the coupler budget table (`seq_diag_mct.F90`, `src.drv`);
+- the Discover build: flag off BFB against Phase 1 (aqua, land, mixed); flag
+  on, a Mars `cam_land_fv` case from the `mars_2barCO2_dry_tpw_nocond` year-31
+  restart.
+
+**Open, for the author: how much of the fork's land physics comes next.**
+Ported: the frost mass and enthalpy path only. Not ported, two groups:
+(a) frost surface properties, generic to CO₂ frost on any planet: frost cover
+fraction `frac_co2`, frost albedo (`exo_co2_alvis/alnir`) and emissivity
+(`exo_co2_emis`), insulation of the soil below deep frost
+(`exo_co2ice_thick`, `exo_co2ice_ti`); (b) Mars land physics: the
+free-convection ice sublimation in `BareGroundFluxesMod`, roughness and soil
+thermal inertia read from the surface dataset, the changed snow fraction,
+`t_ref1m`, the north/south cap albedos. (a) matters for climate but not for the
+mass budget; (b) is Mars-specific by the scope decision.
+
 ## Phase 4 — Release (same day for both repos)
 
 1. **Docs.** Rewrite `README.md`, `instructions/general_instructions.txt`,

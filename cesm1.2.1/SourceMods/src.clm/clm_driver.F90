@@ -104,6 +104,7 @@ module clm_driver
   use Hydrology1Mod       , only : Hydrology1
   use Hydrology2Mod       , only : Hydrology2
   use HydrologyLakeMod    , only : HydrologyLake
+  use exo_clm_condense    , only : exo_clm_co2frost
   use Biogeophysics1Mod   , only : Biogeophysics1
   use BareGroundFluxesMod , only : BareGroundFluxes
   use CanopyFluxesMod     , only : CanopyFluxes
@@ -566,6 +567,15 @@ subroutine clm_drv(doalb, nextsw_cday, declinp1, declin, rstwr, nlend, rdate)
      call HydrologyLake(begp, endp, &
                         filter(nc)%num_lakep, filter(nc)%lakep)
      call t_stopf('hylake')
+
+     ! ============================================================================
+     ! ExoCAM CO2 surface frost: snowfall, deposition and sublimation, after the
+     ! soil temperature solve (does nothing unless do_exo_condense_co2)
+     ! ============================================================================
+
+     call t_startf('exo_clm_co2frost')
+     call exo_clm_co2frost(filter(nc)%num_nolakec, filter(nc)%nolakec)
+     call t_stopf('exo_clm_co2frost')
 
      ! ============================================================================
      ! ! Fraction of soil covered by snow (Z.-L. Yang U. Texas)
