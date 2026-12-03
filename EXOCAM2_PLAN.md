@@ -623,6 +623,34 @@ surface dataset `surfdata_4x5_mars_noglacier_sc21_r0.01_ti250.nc`, the
 topography `mars_topo_tpw_4x5.nc`, and the 2-bar dry ICs. The old paths named
 `/gpfsm/dnb53`, which no longer exists.
 
+**Port inventory (2026-12-02).** The 27 fork-new files were diffed against
+stock CESM 1.2.1. What the port touches, by component:
+- **share:** `shr_condense_mod` (grows into the frost module), `shr_const_mod`
+  and `exoplanet_mod` (the CO₂ ice and frost properties only).
+- **cam:** `exo_condense_mod` (new), `physpkg`, `dp_coupling`, `stepon`
+  (passes `cam_in`), `atm_comp_mct`, `camsrfexch`, `cam_cpl_indices`,
+  `cam_diagnostics` (53 diff lines vs stock), `physics_types` (21), `inidat`
+  (6), `chem_surfvals` (5), `cam_comp` (2), `pkg_cld_sediment` (2).
+  `comsrf` and `restart_physics` are identical to stock: not ported.
+- **clm:** `exo_clm_condense` (becomes the adapter), `clm_driver`,
+  `clm_atmlnd`, `clm_cpl_indices`, `lnd_comp_mct` (70), `clmtype` (11),
+  `clmtypeInitMod`, `histFldsMod` (31), `BiogeophysRestMod` (31),
+  `BalanceCheckMod` (69), `filterMod` (23), `SoilTemperatureMod` (199), the
+  CO₂ hunks of `BareGroundFluxesMod`, `Biogeophysics1Mod`/`2Mod`,
+  `BiogeophysicsLakeMod`, `SurfaceAlbedoMod`, `initSurfAlbMod`,
+  `iniTimeConst`, `mkarbinitMod`, `clm_varcon`; `QSatMod` (44) to check.
+  `clm_varctl` is identical to stock. `FrictionVelocityMod` is Mars
+  (`t_ref1m`): not ported.
+- **drv:** `seq_flds_mod` (field registration). `seq_flux_mct` is orbit: not
+  ported.
+
+**`clmtypeInitMod` warning.** The fork's copy differs from stock by 2,575 lines
+because it initializes every CLM variable to zero instead of NaN ("Why the F
+would you initialize them NaN?"); only 43 lines are CO₂. Stock CLM uses NaN so
+that a variable used before it is set fails loudly. Zeroing hides such bugs;
+the 1.x `cam_land_fv` crash (Phase 1, "a NaN converted to an array index")
+may be one of them. Port only the CO₂ initializations, keep stock NaN.
+
 ## Phase 4 — Release (same day for both repos)
 
 1. **Docs.** Rewrite `README.md`, `instructions/general_instructions.txt`,
