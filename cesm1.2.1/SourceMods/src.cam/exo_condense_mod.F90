@@ -48,6 +48,7 @@ public exo_condense_tend       ! tphysbc: condensation, sublimation, sedimentati
 public exo_condense_srf_tend   ! tphysac: gas exchanged with surface frost
 public exo_condense_diag_calc  ! tphysbc, before radiation: ice path (for ExoRT) and the CO2 budget
 public exo_condense_budget     ! phys_run1, after tphysbc: global CO2 total to atm.log each step
+public exo_condense_check      ! around both steps: stop, with the column, on a non-finite state
 
 
 ! Global variables
@@ -90,6 +91,7 @@ real(r8), parameter :: srf_min_layer_frac = 0.01_r8
 logical,  parameter :: co2_budget_print = .true.
 real(r8) :: co2_total0 = -1.0_r8          ! global mean total at the first step (kg/m2)
 integer, parameter :: ncolflds = 5        ! gas, ice, frost, in transit, total
+real(r8), parameter :: rad2deg = 180._r8/SHR_CONST_PI
 
 
 !=======================================================================
@@ -248,6 +250,7 @@ subroutine exo_condense_budget(phys_state, cam_in, cam_out)
   use camsrfexch,  only: cam_in_t, cam_out_t
   use phys_gmean,  only: gmean
   use time_manager, only: get_nstep
+  use phys_grid,   only: get_rlat_p, get_rlon_p
 
   type(physics_state), intent(in) :: phys_state(begchunk:endchunk)
   type(cam_in_t),      intent(in) :: cam_in(begchunk:endchunk)
@@ -255,13 +258,24 @@ subroutine exo_condense_budget(phys_state, cam_in, cam_out)
 
   real(r8) :: col(pcols,begchunk:endchunk,ncolflds)
   real(r8) :: gm(ncolflds)
-  integer  :: c
+  integer  :: c, i
 
   if (.not. (do_exo_condense_co2 .and. co2_budget_print)) return
 
   col(:,:,:) = 0._r8
   do c = begchunk, endchunk
     call co2_columns(phys_state(c), cam_in(c), cam_out(c), col(:,c,:))
+  enddo
+  ! a non-finite value would make the reproducible sum fail with a bad MPI
+  ! count; stop here instead, and say where
+  do c = begchunk, endchunk
+    do i = 1, phys_state(c)%ncol
+      if (any(.not. is_finite(col(i,c,:)))) then
+        write(iulog,'(a,i6,i4,2f9.3,5es14.5)') ' exo_condense_budget: non-finite CO2 column; lchnk, i, lat, lon,'// &
+             ' gas, ice, frost, xfr, total = ', c, i, get_rlat_p(c,i)*rad2deg, get_rlon_p(c,i)*rad2deg, col(i,c,:)
+        call endrun('exo_condense_budget: non-finite CO2 column (see atm.log)')
+      endif
+    enddo
   enddo
   call gmean(col, gm, ncolflds)
 
@@ -272,6 +286,67 @@ subroutine exo_condense_budget(phys_state, cam_in, cam_out)
   endif
 
 end subroutine exo_condense_budget
+
+
+!=======================================================================
+subroutine exo_condense_check(state, cam_in, cam_out, tag)
+!-----------------------------------------------------------------------
+! Stop, naming the column, if the state or the CO2 surface fields hold a
+! non-finite value. Called before and after each CO2 step, so the first
+! failing call says whether the bad value came in or was made there.
+!
+  use camsrfexch,   only: cam_in_t, cam_out_t
+  use phys_grid,    only: get_rlat_p, get_rlon_p
+  use time_manager, only: get_nstep
+
+  type(physics_state), intent(in) :: state
+  type(cam_in_t),      intent(in) :: cam_in
+  type(cam_out_t),     intent(in) :: cam_out
+  character(len=*),    intent(in) :: tag
+
+  integer :: i, k, m, ncol, lchnk
+  character(len=16) :: what
+
+  if (.not. do_exo_condense_co2) return
+
+  ncol  = state%ncol
+  lchnk = state%lchnk
+  do i = 1, ncol
+    what = ''
+    if (.not. is_finite(cam_in%co2dep(i)))   what = 'co2dep'
+    if (.not. is_finite(cam_in%co2frost(i))) what = 'co2frost'
+    if (.not. is_finite(cam_out%co2snow(i))) what = 'co2snow'
+    do k = 1, pver
+      if (.not. is_finite(state%t(i,k)))       what = 't'
+      if (.not. is_finite(state%pdel(i,k)))    what = 'pdel'
+      if (.not. is_finite(state%pdeldry(i,k))) what = 'pdeldry'
+      if (state%pdel(i,k) <= 0._r8)         what = 'pdel<=0'
+      do m = 1, pcnst
+        if (.not. is_finite(state%q(i,k,m))) write(what,'(a,i3)') 'q m=', m
+      enddo
+    enddo
+    if (what /= '') then
+      write(iulog,'(3a,i8,a,i6,i4,2f9.3)') ' exo_condense_check ', trim(tag), ': non-finite ', &
+           get_nstep(), ' '//trim(what)//' at lchnk, i, lat, lon =', lchnk, i, &
+           get_rlat_p(lchnk,i)*rad2deg, get_rlon_p(lchnk,i)*rad2deg
+      write(iulog,'(a,3es14.5)') '   ps, co2frost, co2dep = ', state%ps(i), cam_in%co2frost(i), cam_in%co2dep(i)
+      do k = 1, pver
+        write(iulog,'(a,i4,5es14.5)') '   k, t, pdel, pmid, q, cldice_co2 = ', k, state%t(i,k), &
+             state%pdel(i,k), state%pmid(i,k), state%q(i,k,1), state%q(i,k,ixcldice_co2)
+      enddo
+      call endrun('exo_condense_check '//trim(tag)//': non-finite state (see atm.log)')
+    endif
+  enddo
+
+end subroutine exo_condense_check
+
+
+!=======================================================================
+logical elemental function is_finite(x)
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  real(r8), intent(in) :: x
+  is_finite = ieee_is_finite(x)
+end function is_finite
 
 
 !=======================================================================

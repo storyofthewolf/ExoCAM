@@ -37,7 +37,8 @@ module physpkg
   use phys_control,    only: do_waccm_phys
   use exoplanet_mod,   only: do_exo_rt, do_exo_gw, do_exo_condense_co2
   use exo_condense_mod, only: exo_condense_register, exo_condense_init, exo_condense_tend, &
-                              exo_condense_srf_tend, exo_condense_diag_calc, exo_condense_budget
+                              exo_condense_srf_tend, exo_condense_diag_calc, exo_condense_budget, &
+                              exo_condense_check
 
   implicit none
   private
@@ -1552,8 +1553,10 @@ subroutine tphysac (ztodt,   cam_in,  &
     ! rate). Before TEOUT is saved, so the energy fixer never sees it.
     !===================================================
     if (do_exo_condense_co2) then
+       call exo_condense_check(state, cam_in, cam_out, 'before exo_condense_srf_tend')
        call exo_condense_srf_tend(state, pbuf, cam_in, ptend)
        call physics_update(state, ptend, ztodt, tend)
+       call exo_condense_check(state, cam_in, cam_out, 'after exo_condense_srf_tend')
        call check_energy_chng(state, tend, "exo_condense_srf", nstep, ztodt, zero, zero, zero, zero)
        if (state_debug_checks) &
             call physics_state_check(state, name="exo_condense_srf")
@@ -2165,8 +2168,10 @@ subroutine tphysbc (ztodt,               &
     !===================================================
     if (do_exo_condense_co2) then
        call t_startf('exo_condense_tend')
+       call exo_condense_check(state, cam_in, cam_out, 'before exo_condense_tend')
        call exo_condense_tend(state, pbuf, cam_out, ptend)
        call physics_update(state, ptend, ztodt, tend)
+       call exo_condense_check(state, cam_in, cam_out, 'after exo_condense_tend')
        call check_energy_chng(state, tend, "exo_condense_tend", nstep, ztodt, zero, zero, zero, zero)
        if (state_debug_checks) &
             call physics_state_check(state, name="exo_condense_tend")
