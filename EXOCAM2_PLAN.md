@@ -576,17 +576,40 @@ type and redo each surface's energy balance.
 | `physconst` | stale: lacks O₂/C₂H₆; its CO₂ hits are only log lines: drop |
 | `CanopyFluxesMod`, `UrbanMod` | stale `0.61` where 1.x has `zvir` (drop), plus Mars: the extra `temp11m` argument for the fork's `FrictionVelocityMod`, which feeds a 1-m reference temperature `t_ref1m` in `BareGroundFluxesMod` (a Mars lander-height diagnostic) |
 | `stepon` | CO₂ plumbing: passes `cam_in` to `p_d_coupling` (port); the rest is a debug print |
-| `time_manager`, `clm_time_manager`, `zenith`, `seq_flux_mct` | Mars orbit: a `frac_year` from `exo_porb` driving `shr_orb_decl` |
+| `time_manager`, `clm_time_manager`, `zenith`, `seq_flux_mct` | orbit: a `frac_year` from `exo_porb` driving `shr_orb_decl` (general, not Mars: see the correction below) |
 
 The orbit files go with the fork's `shr_orb_mod`, which replaces CESM's
 series solution with an exact Kepler solve for the solar longitude
 (`shr_orb_findLs`), driven by Mars constants hard-coded in `shr_const_mod`
 (`SHR_CONST_SECDAYD = 88800`, `TPERI`, `LONVE`, `CDVE`), and lowers
-`SHR_ORB_ECCEN_MAX` back to 0.1. 1.x and `refactor` already scale the year by
-`exo_porb` (`dayspy`) with `exo_ve`, so the fork's `frac_year` path is
-superseded; the exact Kepler solve is not, but it is orbit work (Open
+`SHR_ORB_ECCEN_MAX` back to 0.1. The exact Kepler solve is orbit work (Open
 decisions: simplify the orbital settings), not CO₂ condensation. For Mars
 (e = 0.093) CESM's series is accurate to about 10⁻³ rad in true anomaly.
+
+**Correction (2026-12-03): the `frac_year` path is not superseded; it fixes a
+general orbit bug.** `refactor` (and 1.x) set `dayspy = exo_porb` in
+`shr_orb_decl`, but pass it the day of the 365-day model calendar
+(`get_curr_calday`), which resets every model year. Seasons therefore advance
+at 2π/`exo_porb` per day for 365 days and then jump back. Any planet with
+seasons (nonzero obliquity or eccentricity) and `exo_porb` ≠ 365 days is
+affected after its first calendar year: for Mars (687 days) the season snaps
+back at about Ls 190°. Synchronous or seasonless cases are unaffected. The
+fork's fix (orbit day from elapsed time modulo `exo_porb`, in
+`time_manager`, `clm_time_manager`, `zenith`, `seq_flux_mct`) is general,
+not Mars tuning; it belongs with the orbital-settings work, and a full Mars
+year (the seasonal pressure cycle) needs it. Runs shorter than 365 days are
+unaffected.
+
+**Mars topography longitude (2026-12-03).** `initial_files/mars/atm/
+mars_topo_modern_4x5.nc` (on `co2_claude_diag`) has its data 180° off in
+longitude: Olympus Mons at 45°E under a 0–355° coordinate. The present-day
+ICs match it only after a 36-cell roll (corr(ln PS, PHIS) −0.59 unrolled,
+−0.985 rolled); CAM reads `bnd_topo` by index, so a present-day case with the
+original file starts with every mountain half a planet from where its
+pressures expect it. The rolled copy is `mars_topo_modern_4x5_lonfix.nc` (hub
+`dev/co2-condense/data/inputs/`). `mars_topo_tpw_4x5.nc` also correlates best
+rolled (−0.71 at 38 cells vs −0.38), but the paleo restarts were spun up with
+it as is, so they agree with themselves.
 
 The fork's `shr_const_mod` also carries three groups that are not in 1.x:
 CO₂ ice and frost properties (`exo_densityco2fr`, `exo_co2latsub`, the CO₂
