@@ -595,8 +595,33 @@ on any planet; Mars soil properties (`exo_soil*`, `exo_thinfac`); and Mars air
 properties (`SHR_CONST_DVISC`, `SHR_CONST_CBL`, `exo_tkair`).
 
 Port rule that follows: start from the `refactor` version of each file and
-apply only the fork's CO₂ hunks (and the Mars hunks chosen to keep), never the
-fork's file whole; it predates 1.x fixes.
+apply only the fork's CO₂ hunks, never the fork's file whole; it predates 1.x
+fixes.
+
+**Scope decided (author, 2026-12-02): only CO₂ condensation comes along.** The
+port carries the condensation physics, the CO₂ ice and frost properties (as
+`exoplanet_mod` parameters) and the coupling plumbing, nothing Mars-specific.
+ExoCAM's aim is generality, not Mars: Mars characteristics (orbit solver, soil,
+air properties, the 1-m diagnostic) should become definable later through the
+ordinary configuration (`exoplanet_mod.F90`, namelists). The Mars test case is
+a `cam_land_fv` case with Mars values, not a config of its own. Fork-era Mars
+initial conditions and restarts are in
+`/gpfsm/dnb07/projects/p54/users/etwolf/exocam-archive`: cases named `nocond`
+ran without condensation, the others with it.
+
+Inputs found (2026-12-02): the archive holds `modern_mars` (record only) and the
+paleo-Mars `mars_*barCO2_dry_tpw[_nocond]` set; e.g. `mars_2barCO2_dry_tpw_nocond`
+and `mars_2barCO2_dry_tpw` each have a year-31 restart set (`cam.i`, `cam.r`,
+`clm2.r`, `cpl.r`). Their `case.yaml` gives the Mars values (`cam_land_fv`,
+L40, `exo_ndays = 1.02778`, `exo_sday = 88642.663`, `exo_porb = 687`,
+`exo_surface_gravity = 3.711`, `exo_planet_radius = 3389920`, obliquity 25°;
+2 bar CO₂, `exo_scon = 441.1`). Of the fork's input files,
+`initial_files/mars/atm/` on Discover keeps only
+`paleo_mars_10.0bar_dry.cam.i` and `present_day_mars.cam.i.L30`. **Missing
+anywhere searched** (Discover `dnb33`, `p54`, `nobackup`; local): the CLM
+surface dataset `surfdata_4x5_mars_noglacier_sc21_r0.01_ti250.nc`, the
+topography `mars_topo_tpw_4x5.nc`, and the 2-bar dry ICs. The old paths named
+`/gpfsm/dnb53`, which no longer exists.
 
 ## Phase 4 — Release (same day for both repos)
 
