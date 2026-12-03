@@ -1,6 +1,6 @@
 # ExoCAM 2.0 — plan
 
-**Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23; steps 5 and 6 done 2026-12-02, verified locally and on Discover (`preview_namelists`: only `fincl1` changes). Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. This is the working plan; edit it as decisions land.
+**Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23; steps 5 and 6 done 2026-12-02, verified locally and on Discover (`preview_namelists`: only `fincl1` changes). Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. CO₂ condensation and a cleaner CARMA moved into 2.0 (2026-12-02); CO₂ condensation designed (Phase 3b), on branch `co2-condense`. This is the working plan; edit it as decisions land.
 
 ## Decisions
 
@@ -468,7 +468,9 @@ variables, not parameters.
    - ~~the clear-sky n68 vs exort comparison~~: dropped 2026-11-23, the RT was
      validated on ExoRT `refactor` (its `CHANGES.md`, `REGRESSION_STATUS.md`);
    - the optional physics (`-DEXORT_CO2CLD`, `-DEXORT_CARMA`,
-     `-DEXORT_SRF_EMISS`) in a real case;
+     `-DEXORT_SRF_EMISS`) in a real case. `-DEXORT_CO2CLD` waits for the CO₂
+     condensation work (Phase 3b), and `-DEXORT_CARMA` for the cleaner CARMA;
+     both are now in 2.0 (2026-12-02);
    - the OpenMP checks.
    - Optional: a 3-D climate comparison of one published configuration for
      the release notes.
@@ -476,6 +478,92 @@ variables, not parameters.
    these become the 2.x baselines.
 5. **The ExoRT build switches stay as they are for 2.0.** They are replaced
    by runtime flags during the 2.x physics work (below), not before.
+
+## Phase 3b — CO₂ condensation (in 2.0, design agreed 2026-12-02)
+
+CO₂ condensation is part of 2.0's science case (Decisions) and exists **only in
+v2**. Work happens on branch `co2-condense`, cut from `refactor` and merged back
+into it when land conserves mass. `refactor` is merged into `co2-condense` as it
+moves. At the release, `refactor` (with CO₂ condensation in it) goes to `main`.
+
+**Starting point.** The 1.x experimental config
+`configs/experimental/co2condense` on branch `co2_claude_diag` (based on `main`
+at `5b64faa`, 2026-05-01). It is a land-planet (Mars) build of 74 SourceMods
+files: 16 identical to 1.x `cam_land_fv`, 27 new, 30 changed (18 with CO₂ edits,
+12 with Mars or stale-fork edits only). Its `DEVELOPER_NOTES.md` and
+`Opus4.7_Bug_Report.md` record fixes A1–A4 and B1–B4 for the atmospheric mass
+budget and the Olympus Mons runaway. None of them has been run: whether
+`CO2_COL_TOT` stays flat is still unknown. The branch is the reference for what
+the code did, not a base to fix; 1.x gets no CO₂ condensation. Mars cases were
+set up by hand, with no casemgr support.
+
+**Two mass leaks found by reading (2026-12-02), not in the July list:**
+1. **CLM creates CO₂.** In `exo_clm_condense.F90`'s condensation branches
+   (ground below the frost point), the energy balance can give a negative
+   mass change. Frost goes negative, line 342 resets it to zero, but
+   `co2_mass_change` is not corrected, so the atmosphere gains gas from frost
+   that never existed. The sublimation branch caps this correctly (line 309);
+   the condensation branches do not.
+2. **Tracers are not rescaled when the air mass changes.**
+   `exo_condense_mod.F90` scales `pdel` by `(1 − cond_accum)`, and
+   `dp_coupling` removes surface frost mass from the bottom layers, without
+   dividing the other mixing ratios by the mass factor (as `physics_dme_adjust`
+   and `dryairm` do). Airborne ice, and any water, loses `q × Δp/p` each step:
+   second order, always the same sign.
+
+Reading `CO2_COL_TOT`: its surface term is the land model's previous step, so
+snowfall in transit is missing. That gives step-to-step wiggle, not drift.
+
+**Design: CO₂ frost is handled the way CESM handles water snow.** The atmosphere
+sends snowfall through the coupler; the coupler divides it among the surfaces by
+area fraction; each surface keeps its own pack and returns sublimation; the
+coupler's budget diagnostics check conservation. One shared routine does the
+frost physics for every surface, so CLM, docn, cice and any later surface
+don't each re-implement it.
+
+| Piece | Lives in | Why |
+|---|---|---|
+| Frost physics: frost-point curve; the frost update from an energy residual, existing frost and incoming snowfall; mass to the atmosphere; latent heat; whether the surface is held at the frost point | `src.share/shr_condense_mod.F90` (grown from the fork's frost-point-only module) | Compiled into every component. Conservation is enforced here, once: frost never goes negative, and mass, latent heat and the frost change always agree. Leak 1 cannot recur in any surface. Physics only, no state. |
+| Frost reservoir and its restart | each surface model | Frost is surface state. Only the surface knows its energy terms (soil heat flux, slab heat content, ice temperature). |
+| CO₂ snowfall in, mass change out | coupler fields, as **rates** (kg/m²/s) | The coupler then divides and merges them conservatively by fraction. Today's `co2srf_snow` is in kg/m² and is right only while the coupling step equals the atmosphere step; ocean and ice usually couple less often. |
+| Applying the merged mass change to the atmosphere | CAM `dp_coupling` (with the leak 2 rescaling) | Unlike water, CO₂ frost changes the bulk atmosphere's mass, not a tracer. |
+| Checking conservation | a CO₂ row in the coupler's budget table (`seq_diag_mct.F90`) | It sees every component, so gas, airborne ice, each surface's frost and the in-transit fields are checked together. |
+
+A reservoir held by the atmosphere was rejected: in mixed cases one atmosphere
+column covers land, ocean and ice, so CAM would have to track frost per surface
+type and redo each surface's energy balance.
+
+**Where the existing modules go:**
+- `src.cam/exo_condense_mod.F90` stays in the shared `src.cam`, nearly whole. It
+  holds atmospheric physics only: the `CLDICE_CO2` tracer, condensation in the
+  air (Forget 1998 and LMDG), particle size, fall speed and sedimentation, the
+  `pdel` update, and the `CO2_COL_*` diagnostics. It changes in four ways: the
+  leak 2 rescaling; snowfall sent as a rate; `CO2_COL_SRF` taken from the merged
+  frost returned by the coupler; and gating by `do_exo_condense_co2`, so it is
+  dormant in other configs.
+- `src.clm/exo_clm_condense.F90` is split. The frost update (lines 258–344:
+  add snowfall, condense or sublimate against the frost point, energy to mass,
+  the cap, latent heat, the frost-point clamp) moves to `shr_condense_mod`. A
+  thin CLM adapter stays, under the same name: it gathers CLM's terms (`sabg`,
+  `eflx_sh_tot`, `forc_lwrad`, top-layer conductivity and thickness via
+  `SoilThermProp`), calls the shared routine, writes back `t_grnd`,
+  `t_soisno`/`t_lake`, `co2dp` and `eflx_lh_co2`, and weights PFTs into the
+  column (fixing C2). docn and cice later get adapters of the same shape.
+- The fork's Mars land-surface changes (albedo, soil properties, cold start)
+  are not frost and stay in CLM.
+
+**Steps (land first; other surfaces after land conserves mass):**
+1. Port the fork's land path onto the shared tree, behind
+   `do_exo_condense_co2`, with the frost logic going straight into
+   `shr_condense_mod` (land is its first caller). Sort the 12 changed files
+   with no CO₂ edits into Mars-specific or stale-fork drift first. Fix both
+   leaks in the port.
+2. Coupler fields as rates; the CO₂ row in the coupler budget table.
+3. With the flag off: BFB against the Phase 1 baselines (aqua, land, mixed).
+4. A short Mars case, set up by hand in the Discover sandbox: read the budget
+   table. Then the Olympus Mons check (fork open item 2) and C3 (the
+   unconditional `t_grnd = tcond` clamp).
+5. Then docn and cice adapters, for aqua and mixed.
 
 ## Phase 4 — Release (same day for both repos)
 
