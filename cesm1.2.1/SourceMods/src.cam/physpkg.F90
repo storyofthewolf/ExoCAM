@@ -37,7 +37,7 @@ module physpkg
   use phys_control,    only: do_waccm_phys
   use exoplanet_mod,   only: do_exo_rt, do_exo_gw, do_exo_condense_co2
   use exo_condense_mod, only: exo_condense_register, exo_condense_init, exo_condense_tend, &
-                              exo_condense_srf_tend, exo_condense_diag_calc
+                              exo_condense_srf_tend, exo_condense_diag_calc, exo_condense_budget
 
   implicit none
   private
@@ -966,6 +966,9 @@ subroutine phys_run1(phys_state, ztodt, phys_tend, pbuf2d,  cam_in, cam_out)
 
        call t_adj_detailf(-1)
        call t_stopf ('bc_physics')
+
+       ! ExoCAM: global CO2 budget line in atm.log (only with do_exo_condense_co2)
+       if (do_exo_condense_co2) call exo_condense_budget(phys_state, cam_in, cam_out)
 
        ! Don't call the rest in CRM mode
        if(single_column.and.scm_crm_mode) return
@@ -2167,7 +2170,7 @@ subroutine tphysbc (ztodt,               &
        call physics_state_check(state, name="exo_condense_tend")
        call t_stopf('exo_condense_tend')
        ! CO2 ice path for ExoRT and the CO2 budget, before radiation
-       call exo_condense_diag_calc(state, pbuf, cam_in)
+       call exo_condense_diag_calc(state, pbuf, cam_in, cam_out)
     endif
 
     !===================================================

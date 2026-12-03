@@ -701,8 +701,17 @@ the inventory above:
   gfortran `-Wall` against stub modules (scratch, not committed); the frost
   routine's test passes.
 
+**Budget check, instead of a coupler-table row (2026-12-02).** The coupler's
+budget arrays (`budg_dataG`, `budg_ns`) are written to `cpl.r`, so adding a CO₂
+row would change `cpl.r`'s variables even with the flag off. The check is in
+CAM instead, and is stricter: `exo_condense_budget` (called after the
+`tphysbc` chunk loop) writes the global means of gas, airborne ice, surface
+frost and snowfall in transit, their total, and the total's drift since the
+first step, to `atm.log` every step. The total should stay constant to
+round-off. `CO2_COL_XFR` (snowfall in transit) joins `CO2_COL_TOT` on the
+history file. A flux table in the coupler can come later, as its own module.
+
 **Still to do in steps 1–2:**
-- the CO₂ row in the coupler budget table (`seq_diag_mct.F90`, `src.drv`);
 - the Discover build: flag off BFB against Phase 1 (aqua, land, mixed); flag
   on, a Mars `cam_land_fv` case from the `mars_2barCO2_dry_tpw_nocond` year-31
   restart.

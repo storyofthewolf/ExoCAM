@@ -47,6 +47,7 @@ public exo_condense_init
 public exo_condense_tend       ! tphysbc: condensation, sublimation, sedimentation in the air
 public exo_condense_srf_tend   ! tphysac: gas exchanged with surface frost
 public exo_condense_diag_calc  ! tphysbc, before radiation: ice path (for ExoRT) and the CO2 budget
+public exo_condense_budget     ! phys_run1, after tphysbc: global CO2 total to atm.log each step
 
 
 ! Global variables
@@ -84,6 +85,11 @@ logical, parameter :: do_lmdg = .false.
 
 !! surface exchange: a layer keeps at least this fraction of its mass
 real(r8), parameter :: srf_min_layer_frac = 0.01_r8
+
+!! global CO2 budget line in atm.log every step (exo_condense_budget)
+logical,  parameter :: co2_budget_print = .true.
+real(r8) :: co2_total0 = -1.0_r8          ! global mean total at the first step (kg/m2)
+integer, parameter :: ncolflds = 5        ! gas, ice, frost, in transit, total
 
 
 !=======================================================================
@@ -170,34 +176,36 @@ subroutine exo_condense_init
   call addfld('CO2DEP',   'kg/m2/s', 1, 'A', 'CO2 deposited on the surface as frost (+) or sublimated (-)', phys_decomp)
   call addfld('CO2FROST', 'kg/m2',   1, 'A', 'CO2 surface frost, grid-box mean', phys_decomp)
 
-  ! CO2 budget: should be conserved globally, apart from what is in transit
-  ! through the coupler (snowfall sent, deposition not yet applied)
+  ! CO2 budget. The global mean of CO2_COL_TOT is conserved: gas, airborne
+  ! ice, surface frost, and the snowfall sent this step but not yet on the
+  ! surface (CO2_COL_XFR). Deposition is already in both gas and frost when
+  ! these are written (it is applied in tphysac, before tphysbc).
   call addfld('CO2_COL_GAS', 'kg/m2', 1, 'A', 'CO2 column mass in gas (dry air mass x exo_co2mmr)', phys_decomp)
   call addfld('CO2_COL_ICE', 'kg/m2', 1, 'A', 'CO2 column mass in airborne ice (CLDICE_CO2)',       phys_decomp)
   call addfld('CO2_COL_SRF', 'kg/m2', 1, 'A', 'CO2 surface frost (from the surface models)',        phys_decomp)
-  call addfld('CO2_COL_TOT', 'kg/m2', 1, 'A', 'CO2 column total: gas + ice + surface frost',        phys_decomp)
+  call addfld('CO2_COL_XFR', 'kg/m2', 1, 'A', 'CO2 snowfall sent to the surface, not yet arrived',  phys_decomp)
+  call addfld('CO2_COL_TOT', 'kg/m2', 1, 'A', 'CO2 column total: gas + ice + frost + in transit',   phys_decomp)
 
 end subroutine exo_condense_init
 
 
 !=======================================================================
-subroutine exo_condense_diag_calc(state, pbuf, cam_in)
+subroutine exo_condense_diag_calc(state, pbuf, cam_in, cam_out)
 !-----------------------------------------------------------------------
 ! CO2 ice path (CICEWP_CO2, read by ExoRT) and the CO2 budget diagnostics.
-! Call before radiation.
+! Call after exo_condense_tend and before radiation.
 !
   use physics_buffer, only: physics_buffer_desc, pbuf_get_field
-  use camsrfexch,     only: cam_in_t
+  use camsrfexch,     only: cam_in_t, cam_out_t
 
   type(physics_state), intent(in)    :: state
   type(physics_buffer_desc), pointer :: pbuf(:)
   type(cam_in_t),      intent(in)    :: cam_in
+  type(cam_out_t),     intent(in)    :: cam_out
 
   real(r8), pointer :: cicewp_co2(:,:)    ! in-cloud CO2 ice path (g/m2)
   real(r8) :: tgicewp_co2(pcols)          ! vertically integrated CO2 ice path (g/m2)
-  real(r8) :: co2_col_gas(pcols)          ! [kg/m2]
-  real(r8) :: co2_col_ice(pcols)          ! [kg/m2]
-  real(r8) :: co2_col_tot(pcols)          ! [kg/m2]
+  real(r8) :: col(pcols,ncolflds)         ! the budget terms, [kg/m2]
   integer  :: i, k, ncol, lchnk
 
   if (.not. do_exo_condense_co2) return
@@ -208,30 +216,98 @@ subroutine exo_condense_diag_calc(state, pbuf, cam_in)
   call pbuf_get_field(pbuf, cicewp_co2_idx, cicewp_co2)
 
   tgicewp_co2(:ncol) = 0._r8
-  co2_col_gas(:ncol) = 0._r8
-  co2_col_ice(:ncol) = 0._r8
   do k = 1, pver
     do i = 1, ncol
       cicewp_co2(i,k) = state%q(i,k,ixcldice_co2)*state%pdel(i,k)/SHR_CONST_G*1000.0_r8   ! [g/m2]
       tgicewp_co2(i)  = tgicewp_co2(i) + cicewp_co2(i,k)
-      co2_col_gas(i)  = co2_col_gas(i) + state%pdeldry(i,k)*exo_co2mmr/SHR_CONST_G
-      co2_col_ice(i)  = co2_col_ice(i) + state%q(i,k,ixcldice_co2)*state%pdel(i,k)/SHR_CONST_G
     enddo
   enddo
-  do i = 1, ncol
-    co2_col_tot(i) = co2_col_gas(i) + co2_col_ice(i) + cam_in%co2frost(i)
-  enddo
+  call co2_columns(state, cam_in, cam_out, col)
 
   call outfld('TGCLDIWP_CO2',   tgicewp_co2,      pcols, lchnk)
   call outfld('CLDICE_CO2_COL', cicewp_co2,       pcols, lchnk)
-  call outfld('CO2_COL_GAS',    co2_col_gas,      pcols, lchnk)
-  call outfld('CO2_COL_ICE',    co2_col_ice,      pcols, lchnk)
-  call outfld('CO2_COL_SRF',    cam_in%co2frost,  pcols, lchnk)
-  call outfld('CO2_COL_TOT',    co2_col_tot,      pcols, lchnk)
+  call outfld('CO2_COL_GAS',    col(:,1),         pcols, lchnk)
+  call outfld('CO2_COL_ICE',    col(:,2),         pcols, lchnk)
+  call outfld('CO2_COL_SRF',    col(:,3),         pcols, lchnk)
+  call outfld('CO2_COL_XFR',    col(:,4),         pcols, lchnk)
+  call outfld('CO2_COL_TOT',    col(:,5),         pcols, lchnk)
   call outfld('CO2FROST',       cam_in%co2frost,  pcols, lchnk)
   call outfld('CO2DEP',         cam_in%co2dep,    pcols, lchnk)
 
 end subroutine exo_condense_diag_calc
+
+
+!=======================================================================
+subroutine exo_condense_budget(phys_state, cam_in, cam_out)
+!-----------------------------------------------------------------------
+! Global mean CO2 (kg/m2) in each reservoir, and the drift of the total
+! since the first step, written to atm.log every step. Call after the
+! tphysbc chunk loop. The total should stay constant to round-off.
+!
+  use ppgrid,      only: begchunk, endchunk
+  use camsrfexch,  only: cam_in_t, cam_out_t
+  use phys_gmean,  only: gmean
+  use time_manager, only: get_nstep
+
+  type(physics_state), intent(in) :: phys_state(begchunk:endchunk)
+  type(cam_in_t),      intent(in) :: cam_in(begchunk:endchunk)
+  type(cam_out_t),     intent(in) :: cam_out(begchunk:endchunk)
+
+  real(r8) :: col(pcols,begchunk:endchunk,ncolflds)
+  real(r8) :: gm(ncolflds)
+  integer  :: c
+
+  if (.not. (do_exo_condense_co2 .and. co2_budget_print)) return
+
+  col(:,:,:) = 0._r8
+  do c = begchunk, endchunk
+    call co2_columns(phys_state(c), cam_in(c), cam_out(c), col(:,c,:))
+  enddo
+  call gmean(col, gm, ncolflds)
+
+  if (masterproc) then
+    if (co2_total0 < 0._r8) co2_total0 = gm(5)
+    write(iulog,'(a,i9,5es24.16,es12.4)') ' exo_condense CO2 budget (kg/m2) nstep gas ice frost xfr total rel_drift ', &
+         get_nstep(), gm(1:5), (gm(5) - co2_total0)/co2_total0
+  endif
+
+end subroutine exo_condense_budget
+
+
+!=======================================================================
+subroutine co2_columns(state, cam_in, cam_out, col)
+!-----------------------------------------------------------------------
+! The CO2 column budget terms [kg/m2]: 1 gas, 2 airborne ice, 3 surface
+! frost, 4 snowfall in transit to the surface, 5 total. The gas is the dry
+! air mass times exo_co2mmr (all of it, for a pure CO2 atmosphere).
+!
+  use camsrfexch,   only: cam_in_t, cam_out_t
+  use time_manager, only: get_step_size
+
+  type(physics_state), intent(in)  :: state
+  type(cam_in_t),      intent(in)  :: cam_in
+  type(cam_out_t),     intent(in)  :: cam_out
+  real(r8),            intent(out) :: col(pcols,ncolflds)
+
+  integer  :: i, k, ncol
+  real(r8) :: dtime
+
+  ncol  = state%ncol
+  dtime = get_step_size()
+  col(:,:) = 0._r8
+  do k = 1, pver
+    do i = 1, ncol
+      col(i,1) = col(i,1) + state%pdeldry(i,k)*exo_co2mmr/SHR_CONST_G
+      col(i,2) = col(i,2) + state%q(i,k,ixcldice_co2)*state%pdel(i,k)/SHR_CONST_G
+    enddo
+  enddo
+  do i = 1, ncol
+    col(i,3) = cam_in%co2frost(i)
+    col(i,4) = cam_out%co2snow(i)*dtime
+    col(i,5) = col(i,1) + col(i,2) + col(i,3) + col(i,4)
+  enddo
+
+end subroutine co2_columns
 
 
 !=======================================================================
