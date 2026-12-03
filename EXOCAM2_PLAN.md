@@ -564,6 +564,12 @@ type and redo each surface's energy balance.
    table. Then the Olympus Mons check (fork open item 2) and C3 (the
    unconditional `t_grnd = tcond` clamp).
 5. Then docn and cice adapters, for aqua and mixed.
+6. CO₂ ice cloud radiative effect (owner, 2026-12-03): part of basic
+   validation, details for a later session. All tests so far ran ExoRT
+   without `-DEXORT_CO2CLD` (clouds radiatively inert). Pair a condensing
+   case with and without it and check the clouds do approximately the right
+   thing (sign and size of the SW and LW forcing against the literature).
+   casemgr needs to pass `-cppdefs '-DEXORT_CO2CLD'` for such a case.
 
 **Step 1 sort (2026-12-02).** The 12 changed files with no CO₂ edits, against
 1.x `cam_land_fv` at `5b64faa`:
