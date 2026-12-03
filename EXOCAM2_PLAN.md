@@ -707,8 +707,12 @@ the inventory above:
   on, a Mars `cam_land_fv` case from the `mars_2barCO2_dry_tpw_nocond` year-31
   restart.
 
-**Open, for the author: how much of the fork's land physics comes next.**
-Ported: the frost mass and enthalpy path only. Not ported, two groups:
+**Decided (author, 2026-12-02): validate mass conservation first, then add
+the frost surface properties (a) to core v2.** Anything that is core physics
+and generalizes comes in; anything that nudges the model toward Mars stays
+out, explicitly including soil thermal inertia read from the surface dataset
+and the empirical north/south polar-cap albedos. Group (b) is excluded.
+Ported so far: the frost mass and enthalpy path only. Not ported, two groups:
 (a) frost surface properties, generic to CO₂ frost on any planet: frost cover
 fraction `frac_co2`, frost albedo (`exo_co2_alvis/alnir`) and emissivity
 (`exo_co2_emis`), insulation of the soil below deep frost
