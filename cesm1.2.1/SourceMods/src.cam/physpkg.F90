@@ -1555,7 +1555,8 @@ subroutine tphysac (ztodt,   cam_in,  &
        call exo_condense_srf_tend(state, pbuf, cam_in, ptend)
        call physics_update(state, ptend, ztodt, tend)
        call check_energy_chng(state, tend, "exo_condense_srf", nstep, ztodt, zero, zero, zero, zero)
-       call physics_state_check(state, name="exo_condense_srf")
+       if (state_debug_checks) &
+            call physics_state_check(state, name="exo_condense_srf")
     endif
 
 
@@ -2167,7 +2168,8 @@ subroutine tphysbc (ztodt,               &
        call exo_condense_tend(state, pbuf, cam_out, ptend)
        call physics_update(state, ptend, ztodt, tend)
        call check_energy_chng(state, tend, "exo_condense_tend", nstep, ztodt, zero, zero, zero, zero)
-       call physics_state_check(state, name="exo_condense_tend")
+       if (state_debug_checks) &
+            call physics_state_check(state, name="exo_condense_tend")
        call t_stopf('exo_condense_tend')
        ! CO2 ice path for ExoRT and the CO2 budget, before radiation
        call exo_condense_diag_calc(state, pbuf, cam_in, cam_out)
