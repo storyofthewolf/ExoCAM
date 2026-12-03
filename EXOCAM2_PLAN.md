@@ -326,12 +326,19 @@ starts and runs 5 days clean (exocam-operations `dev/dry-start`, trial 9). Fix n
 IC with soil colour 5 crashes the same way at nstep 6. A `DEBUG=TRUE` trial
 (`sbx_landdbg_debug`, job 59376732) was submitted and left unread.
 
-`exoplanet_mod.F90` stays per config in this phase; Phase 2 replaces it.
+Since step 5 (2026-12-02, `b68d005`), `exoplanet_mod.F90` is one shared file,
+`cesm1.2.1/SourceMods/src.share/exoplanet_mod.F90`. Each FV config's
+differences are in `configs/<config>/exoplanet_values`, which
+`install_sourcemods.sh` writes in. Phase 2 (a runtime `user_nl_exo`) is
+deferred past 2.0.
 
 ## Phase 2 — the planet definition: deferred out of 2.0
 
 **Decision (author, 2026-11-23): `exoplanet_mod.F90` stays as it is, compile-time
 `parameter`s, one file per FV config, for ExoCAM 2.0.** Revisit after 2.0.
+Since Phase 1 step 5 (2026-12-02) the FV configs share one file, with each
+config's differences in its `exoplanet_values`; the decision itself (compile-time
+`parameter`s) is unchanged.
 
 **Why.** Two designs were tried or drafted on 2026-11-22 and rejected:
 - *2a, `user_nl_exo` generating Fortran* (implemented in `960a18a`, bitwise-verified,
@@ -449,8 +456,10 @@ variables, not parameters.
    reverts casemgr's dead Phase 2a path (`deb5be0`). The `n84equiv` and `exort`
    n84 grids are identical, so `_n84` star products serve both.
    The Discover clone's `sys_rootdir.F90` names itself (hand edit, uncommitted,
-   2026-11-23). **Still open:** no Discover checkout of casemgr `v2` to run it
-   from yet.
+   2026-11-23). **Discover, 2026-12-02:** a sandbox checkout of casemgr `v2`,
+   `/discover/nobackup/etwolf/sandbox/exocam2/casemgr-v2` (at `8ccdbee`), ran
+   the Phase 1 step 6 `preview_namelists` check. The production casemgr
+   checkout on Discover stays on `main`.
 3. **Validation (ExoRT `REFACTOR_PLAN.md` §1.1):**
    - ~~the clear-sky n68 vs exort comparison~~: dropped 2026-11-23, the RT was
      validated on ExoRT `refactor` (its `CHANGES.md`, `REGRESSION_STATUS.md`);
