@@ -25,9 +25,13 @@
 - **Released together with ExoRT 2.0.** Until that day, ExoCAM 1.x with
   ExoRT 1.x (`v1.1.0`, `n68equiv`) stays the public pair, and ExoRT `main`
   stays v1.
-- **The proposal physics lands afterwards, as 2.x releases** on the single
-  tree: the colleague's convection PR, working CO₂ condensation, and a
-  cleaner CARMA. Then the test/benchmark suite grows, then an agent harness.
+- ~~**The proposal physics lands afterwards, as 2.x releases**~~ Revised
+  2026-12-02 (author): **2.0 waits for working CO₂ condensation and a cleaner
+  CARMA**, because both are central to 2.0's science case. There is no hurry
+  to release. Work them on the single tree, CO₂ condensation first. The
+  exovolcano CARMA changes are set aside for now. The colleague's convection PR
+  still lands as a 2.x release; then the test/benchmark suite grows, then an
+  agent harness.
 - **Out of 2.0:**
   - `circumbinary`: frozen at tag `circumbinary_jgrplanets_frozen`;
   - `cam_aqua_se`: 2.0 is FV only;
@@ -510,8 +514,8 @@ variables, not parameters.
 | Release | Content | Notes |
 |---|---|---|
 | 2.1 | Convection PR (colleague) | Rebased onto the single tree. Ask the colleague to wait for Phase 1 rather than land it across the current versions of `convect_shallow`/`zm_conv_intr`. |
-| 2.2 | CO₂ condensation fully working | ExoRT `-DEXORT_CO2CLD` becomes a runtime flag in `user_nl_exo` (`do_exo_condense_co2`). |
-| 2.3 | Cleaner CARMA | ExoRT `-DEXORT_CARMA` becomes its own build directive. `SRF_EMISS` becomes standard in `camsrfexch`. |
+| ~~2.2~~ 2.0 | CO₂ condensation fully working | Moved into 2.0 (2026-12-02). ExoRT `-DEXORT_CO2CLD` becomes a runtime flag in `user_nl_exo` (`do_exo_condense_co2`) when Phase 2 is revisited. |
+| ~~2.3~~ 2.0 | Cleaner CARMA | Moved into 2.0 (2026-12-02). ExoRT `-DEXORT_CARMA` becomes its own build directive. `SRF_EMISS` becomes standard in `camsrfexch`. |
 | ongoing | Regression tiers 2–3 and benchmarks | A throughput benchmark per config (sim yr/day, timing file), using the November method. |
 | later | Agent harness | Needs the stable layout and a pass/fail suite underneath it; casemgr is most of it already. |
 
