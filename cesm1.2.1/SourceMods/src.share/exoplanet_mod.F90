@@ -182,6 +182,23 @@ module exoplanet_mod
   !! ============== SURFACE CONDITIONS ============== !!
   real(r8), public, parameter :: t_int = 0.0_r8        ! internal temperature (K) - applied as a temperature forcing to the slab ocean
 
+  !! ============== CO2 CONDENSATION ============== !!
+  !! .true. condenses CO2 in the atmosphere (CO2 ice clouds) and onto the surface
+  !! (CO2 frost), removing the condensed mass from the atmosphere. Assumes CO2 is
+  !! the bulk gas: the mixing ratios stay fixed as mass leaves (exo_co2vmr is a
+  !! compile-time constant). Build ExoRT with -DEXORT_CO2CLD for the cloud RT.
+  logical,  public, parameter :: do_exo_condense_co2 = .false.
+  !! CO2 ice and frost properties (any planet; not tuned to one)
+  real(r8), public, parameter :: exo_co2latsub     = 5.9e5_r8   ! latent heat of sublimation (J/kg)
+  real(r8), public, parameter :: exo_densityco2fr  = 910.0_r8   ! density of surface CO2 frost (kg/m3) (Smith 2001)
+  real(r8), public, parameter :: exo_densityco2ice = 1620.0_r8  ! density of CO2 ice particles (kg/m3) (LMD)
+  real(r8), public, parameter :: exo_cpco2ice      = 1000.0_r8  ! specific heat of CO2 ice (J/kg/K)
+  real(r8), public, parameter :: exo_co2_emis      = 0.85_r8    ! emissivity of CO2 frost (Forget 2013)
+  real(r8), public, parameter :: exo_co2_alvis     = 0.50_r8    ! visible albedo of CO2 frost (Forget 2013)
+  real(r8), public, parameter :: exo_co2_alnir     = 0.50_r8    ! near-IR albedo of CO2 frost (Forget 2013)
+  real(r8), public, parameter :: exo_co2ice_ti     = 1000.0_r8  ! thermal inertia of CO2 frost (J m-2 s-1/2 K-1)
+  real(r8), public, parameter :: exo_co2ice_thick  = 0.05_r8    ! frost depth (m) that insulates the layers below
+
 
   !! ===================================================================== !!
   !! ======================= FUNDAMENTAL CONSTANTS  ====================== !!

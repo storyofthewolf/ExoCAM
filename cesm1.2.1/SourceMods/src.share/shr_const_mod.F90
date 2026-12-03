@@ -64,4 +64,15 @@ MODULE shr_const_mod
 
    real(R8),parameter :: SHR_CONST_SPVAL   = 1.0e30_R8       ! special missing value
 
+   ! CO2 ice and frost (set in exoplanet_mod.F90; used only with do_exo_condense_co2)
+   real(R8),parameter :: SHR_CONST_CO2LATSUB     = exo_co2latsub     ! latent heat of sublimation ~ J/kg
+   real(R8),parameter :: SHR_CONST_DENSITYCO2FR  = exo_densityco2fr  ! density of surface CO2 frost ~ kg/m^3
+   real(R8),parameter :: SHR_CONST_DENSITYCO2ICE = exo_densityco2ice ! density of CO2 ice particles ~ kg/m^3
+   real(R8),parameter :: SHR_CONST_CPCO2ICE      = exo_cpco2ice      ! specific heat of CO2 ice ~ J/kg/K
+   real(R8),parameter :: SHR_CONST_CO2_EMIS      = exo_co2_emis      ! emissivity of CO2 frost
+   real(R8),parameter :: SHR_CONST_CO2_ALVIS     = exo_co2_alvis     ! visible albedo of CO2 frost
+   real(R8),parameter :: SHR_CONST_CO2_ALNIR     = exo_co2_alnir     ! near-IR albedo of CO2 frost
+   real(R8),parameter :: SHR_CONST_CO2_TI        = exo_co2ice_ti     ! thermal inertia of CO2 frost
+   real(R8),parameter :: SHR_CONST_CO2ICE_THICK  = exo_co2ice_thick  ! insulating frost depth ~ m
+
 END MODULE shr_const_mod
