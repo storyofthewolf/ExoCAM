@@ -568,7 +568,10 @@ type and redo each surface's energy balance.
    validation, details for a later session. All tests so far ran ExoRT
    without `-DEXORT_CO2CLD` (clouds radiatively inert). Pair a condensing
    case with and without it and check the clouds do approximately the right
-   thing (sign and size of the SW and LW forcing against the literature).
+   thing (sign and size of the SW and LW forcing) against Forget et al.
+   (2013), whose method ours nearly duplicates. Kitzmann (2016/2017) is a
+   caveat, not a target: its result depends on multi-stream, multiple-
+   scattering RT, which ExoRT and the Forget model (two-stream) are not.
    casemgr needs to pass `-cppdefs '-DEXORT_CO2CLD'` for such a case.
 
 **Step 1 sort (2026-12-02).** The 12 changed files with no CO₂ edits, against
