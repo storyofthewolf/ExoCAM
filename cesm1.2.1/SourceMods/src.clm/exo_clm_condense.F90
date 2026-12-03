@@ -19,12 +19,22 @@ module exo_clm_condense
 ! which is tcond while frost remains, and above it by whatever energy was
 ! left once the frost ran out. Mass and energy both close exactly.
 !
+! Frost surface properties (EXOCAM2_PLAN.md Phase 3b, owner 2026-12-02: core
+! v2, nothing Mars-specific). Cover fraction f = d/(d + 10*zlnd), d the frost
+! depth (CLM 4.0's old snow-cover form; half cover at 10 cm). Over the covered
+! fraction the ground takes the frost albedo (exo_co2_alvis/alnir) and
+! emissivity (exo_co2_emis). The frost's heat capacity joins the top layer
+! (in SoilThermProp and in the enthalpy buffer above, so energy still
+! closes); deeper than exo_co2ice_thick, the top layer conducts like CO2 ice
+! (k = TI**2/(rho*c), from exo_co2ice_ti, exo_densityco2fr, exo_cpco2ice).
+!
 ! Replaces the 1.x experimental/co2condense exo_clm_co2srfice, which used
 ! pft fluxes, overwrote the column value per pft, and could create CO2 by
 ! sublimating frost that did not exist.
 !-----------------------------------------------------------------------
   use shr_kind_mod,  only : r8 => shr_kind_r8
-  use exoplanet_mod, only : do_exo_condense_co2, exo_co2vmr
+  use exoplanet_mod, only : do_exo_condense_co2, exo_co2vmr, exo_densityco2fr, exo_cpco2ice, &
+                            exo_co2ice_ti, exo_co2ice_thick, exo_co2_alvis, exo_co2_alnir, exo_co2_emis
 
   implicit none
   private
@@ -34,11 +44,16 @@ module exo_clm_condense
   public :: exo_clm_co2frost           ! the step's frost update (from clm_driver)
   public :: exo_clm_condense_restart   ! restart define/read/write (from restFileMod)
   public :: exo_clm_condense_gcell     ! gridcell values for the coupler (from lnd_export_mct)
+  public :: exo_clm_frost_albedo       ! frost over the ground albedo (from SurfaceAlbedo)
+  public :: exo_clm_frost_emissivity   ! frost over the ground emissivity (from Biogeophysics1)
+  public :: exo_clm_frost_thk          ! deep frost conducts like CO2 ice (from SoilThermProp)
+  public :: exo_clm_frost_cv           ! frost heat capacity in the top layer (from SoilThermProp)
 
   real(r8), public, pointer :: forc_co2snow(:) => null()   ! gridcell: CO2 snowfall (kg/m2/s)
   real(r8), public, pointer :: co2frost(:)     => null()   ! column:   CO2 frost (kg/m2)
   real(r8), public, pointer :: co2dep(:)       => null()   ! column:   CO2 deposited (+) / sublimated (-) (kg/m2/s)
   real(r8),         pointer :: co2_lhflx(:)    => null()   ! column:   latent heat released into the surface (W/m2)
+  real(r8),         pointer :: frac_co2(:)     => null()   ! column:   fraction of the ground under frost
 
 !=======================================================================
 contains
@@ -59,6 +74,7 @@ contains
     allocate(co2frost(begc:endc));     co2frost(:)     = 0._r8
     allocate(co2dep(begc:endc));       co2dep(:)       = 0._r8
     allocate(co2_lhflx(begc:endc));    co2_lhflx(:)    = 0._r8
+    allocate(frac_co2(begc:endc));     frac_co2(:)     = 0._r8
 
     call hist_addfld1d(fname='CO2FROST', units='kg/m^2', avgflag='A', &
          long_name='CO2 surface frost', ptr_col=co2frost)
@@ -68,6 +84,8 @@ contains
          long_name='latent heat of CO2 frost released into the surface', ptr_col=co2_lhflx)
     call hist_addfld1d(fname='CO2SNOW', units='kg/m^2/s', avgflag='A', &
          long_name='CO2 snowfall from the atmosphere', ptr_gcell=forc_co2snow)
+    call hist_addfld1d(fname='FCO2', units='unitless', avgflag='A', &
+         long_name='fraction of the ground under CO2 frost', ptr_col=frac_co2)
 
   end subroutine exo_clm_condense_init
 
@@ -113,6 +131,7 @@ contains
           cv1 = cv1 + cps%csol(c,j)*(1._r8 - cps%watsat(c,j))*cps%dz(c,j)
        endif
        if (j == 1 .and. cws%h2osno(c) > 0._r8) cv1 = cv1 + cpice*cws%h2osno(c)
+       cv1 = cv1 + exo_cpco2ice*co2frost(c)   ! as exo_clm_frost_cv adds in SoilThermProp
        if (cv1 <= 0._r8) cycle
 
        eresid = cv1*(tcond - t1)/dtime        ! W/m2 needed to bring the top layer to tcond
@@ -131,6 +150,7 @@ contains
        co2frost(c)  = frost_new
        co2dep(c)    = dmass/dtime
        co2_lhflx(c) = lh
+       frac_co2(c)  = frost_cover(co2frost(c))
     enddo
 
   end subroutine exo_clm_co2frost
@@ -181,8 +201,94 @@ contains
           co2frost(:) = 0._r8
           if (masterproc) write(iulog,*) 'exo_clm_condense: no CO2FROST on the restart; frost starts at zero'
        endif
+       if (flag == 'read') frac_co2(:) = frost_cover(co2frost(:))
     endif
 
   end subroutine exo_clm_condense_restart
+
+  !-----------------------------------------------------------------------
+
+  real(r8) elemental function frost_cover(frost)
+    ! Fraction of the ground under frost: d/(d + 10*zlnd), d the frost depth.
+    use clm_varcon, only : zlnd
+    real(r8), intent(in) :: frost          ! kg/m2
+    real(r8) :: d
+    d = frost/exo_densityco2fr
+    frost_cover = d/(d + 10._r8*zlnd)
+  end function frost_cover
+
+  !-----------------------------------------------------------------------
+
+  subroutine exo_clm_frost_albedo(c, ib, albgrd, albgri, ratio_d, ratio_i)
+    ! Frost over the ground albedo of column c, band ib (1 visible, 2 near-IR).
+    ! ratio_* = (1 - new albedo)/(1 - old albedo), for rescaling the layer
+    ! absorption factors so absorbed solar still matches (CLM's check).
+    integer,  intent(in)    :: c, ib
+    real(r8), intent(inout) :: albgrd, albgri
+    real(r8), intent(out)   :: ratio_d, ratio_i
+    real(r8) :: f, af, old
+
+    ratio_d = 1._r8
+    ratio_i = 1._r8
+    if (.not. do_exo_condense_co2) return
+    f = frac_co2(c)
+    if (f <= 0._r8) return
+    af = exo_co2_alvis
+    if (ib == 2) af = exo_co2_alnir
+    old = albgrd
+    albgrd = (1._r8 - f)*albgrd + f*af
+    if (old < 1._r8) ratio_d = (1._r8 - albgrd)/(1._r8 - old)
+    old = albgri
+    albgri = (1._r8 - f)*albgri + f*af
+    if (old < 1._r8) ratio_i = (1._r8 - albgri)/(1._r8 - old)
+  end subroutine exo_clm_frost_albedo
+
+  !-----------------------------------------------------------------------
+
+  subroutine exo_clm_frost_emissivity(c, emg)
+    ! Frost over the ground emissivity of column c.
+    integer,  intent(in)    :: c
+    real(r8), intent(inout) :: emg
+    if (.not. do_exo_condense_co2) return
+    emg = (1._r8 - frac_co2(c))*emg + frac_co2(c)*exo_co2_emis
+  end subroutine exo_clm_frost_emissivity
+
+  !-----------------------------------------------------------------------
+
+  subroutine exo_clm_frost_thk(lbc, ubc, num_nolakec, filter_nolakec, thk)
+    ! Deeper than exo_co2ice_thick, the top layer conducts like CO2 ice.
+    use clmtype,    only : cps
+    use clm_varpar, only : nlevsno, nlevgrnd
+    integer,  intent(in)    :: lbc, ubc, num_nolakec
+    integer,  intent(in)    :: filter_nolakec(:)
+    real(r8), intent(inout) :: thk(lbc:ubc,-nlevsno+1:nlevgrnd)
+    integer  :: fc, c
+    real(r8) :: tk_frost
+
+    if (.not. do_exo_condense_co2) return
+    tk_frost = exo_co2ice_ti**2/(exo_densityco2fr*exo_cpco2ice)
+    do fc = 1, num_nolakec
+       c = filter_nolakec(fc)
+       if (co2frost(c)/exo_densityco2fr > exo_co2ice_thick) thk(c,cps%snl(c)+1) = tk_frost
+    enddo
+  end subroutine exo_clm_frost_thk
+
+  !-----------------------------------------------------------------------
+
+  subroutine exo_clm_frost_cv(lbc, ubc, num_nolakec, filter_nolakec, cv)
+    ! The frost's heat capacity joins the top layer.
+    use clmtype,    only : cps
+    use clm_varpar, only : nlevsno, nlevgrnd
+    integer,  intent(in)    :: lbc, ubc, num_nolakec
+    integer,  intent(in)    :: filter_nolakec(:)
+    real(r8), intent(inout) :: cv(lbc:ubc,-nlevsno+1:nlevgrnd)
+    integer :: fc, c
+
+    if (.not. do_exo_condense_co2) return
+    do fc = 1, num_nolakec
+       c = filter_nolakec(fc)
+       cv(c,cps%snl(c)+1) = cv(c,cps%snl(c)+1) + exo_cpco2ice*co2frost(c)
+    enddo
+  end subroutine exo_clm_frost_cv
 
 end module exo_clm_condense

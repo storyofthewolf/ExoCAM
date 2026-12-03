@@ -564,6 +564,20 @@ type and redo each surface's energy balance.
    table. Then the Olympus Mons check (fork open item 2) and C3 (the
    unconditional `t_grnd = tcond` clamp).
 5. Then docn and cice adapters, for aqua and mixed.
+**Frost surface properties, written 2026-12-03 (group (a); compile-checked,
+not yet run).** In `exo_clm_condense`: cover fraction f = d/(d + 10·`zlnd`)
+(d the frost depth; CLM 4.0's old snow-cover form, half cover at 10 cm,
+`zlnd` CLM's bare-soil roughness, not the Mars dataset's); over f the ground
+takes the frost albedo (`exo_co2_alvis/alnir`; layer absorption factors
+rescaled by the absorbed-fraction ratio so CLM's solar check holds) and
+emissivity (`exo_co2_emis`); the frost's heat capacity joins the top layer
+(in `SoilThermProp` and in the adapter's enthalpy buffer alike); deeper than
+`exo_co2ice_thick` the top layer conducts like CO₂ ice (k = TI²/(ρc)). Hooks:
+`SurfaceAlbedoMod`, `Biogeophysics1Mod`, and a stock copy of
+`SoilTemperatureMod` (two calls in `SoilThermProp`). History `FCO2`. Not
+ported, by the scope decision: soil thermal inertia from the dataset, the
+north/south cap albedos, the dataset roughness.
+
 6. CO₂ ice cloud radiative effect (owner, 2026-12-03): part of basic
    validation, details for a later session. All tests so far ran ExoRT
    without `-DEXORT_CO2CLD` (clouds radiatively inert). Pair a condensing

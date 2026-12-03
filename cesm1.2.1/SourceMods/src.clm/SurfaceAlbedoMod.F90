@@ -72,6 +72,7 @@ contains
     use clmtype
     use shr_orb_mod
     use clm_time_manager, only : get_nstep
+    use exo_clm_condense, only : exo_clm_frost_albedo   ! ExoCAM CO2 frost
 
 !
 ! !ARGUMENTS:
@@ -202,6 +203,7 @@ contains
     real(r8) :: albsnd_dst(lbc:ubc,numrad) ! direct snow albedo without dust (radiative forcing)
     real(r8) :: albsni_dst(lbc:ubc,numrad) ! diffuse snow albedo without dust (radiative forcing)
     integer  :: i                          ! index for layers [idx]
+    real(r8) :: frost_rd, frost_ri         ! ExoCAM: absorbed-fraction ratios under CO2 frost
     real(r8) :: flx_absd_snw(lbc:ubc,-nlevsno+1:1,numrad)   ! flux absorption factor for just snow (direct) [frc]
     real(r8) :: flx_absi_snw(lbc:ubc,-nlevsno+1:1,numrad)   ! flux absorption factor for just snow (diffuse) [frc]
     real(r8) :: foo_snw(lbc:ubc,-nlevsno+1:1,numrad)        ! dummy array for forcing calls
@@ -548,6 +550,20 @@ contains
                         ((1.-frac_sno(c))*(1-albsod(c,ib))*(flx_absd_snw(c,i,ib)/(1.-albsnd(c,ib))))
                    flx_absin(c,i) = flx_absi_snw(c,i,ib)*frac_sno(c) + &
                         ((1.-frac_sno(c))*(1-albsoi(c,ib))*(flx_absi_snw(c,i,ib)/(1.-albsni(c,ib))))
+                endif
+             enddo
+
+             ! ExoCAM CO2 frost over the ground (only with do_exo_condense_co2); the
+             ! layer absorption factors scale with the absorbed fraction, so the
+             ! absorbed solar still matches its layers
+             call exo_clm_frost_albedo(c, ib, albgrd(c,ib), albgri(c,ib), frost_rd, frost_ri)
+             do i = -nlevsno+1,1,1
+                if (ib == 1) then
+                   flx_absdv(c,i) = flx_absdv(c,i)*frost_rd
+                   flx_absiv(c,i) = flx_absiv(c,i)*frost_ri
+                elseif (ib == 2) then
+                   flx_absdn(c,i) = flx_absdn(c,i)*frost_rd
+                   flx_absin(c,i) = flx_absin(c,i)*frost_ri
                 endif
              enddo
           endif

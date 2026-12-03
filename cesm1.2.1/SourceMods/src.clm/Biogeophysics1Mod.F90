@@ -73,6 +73,7 @@ contains
     use QSatMod            , only : QSat
     use shr_const_mod      , only : SHR_CONST_PI
     use exoplanet_mod      , only : exo_lnd_emis_soil, exo_lnd_emis_snow
+    use exo_clm_condense   , only : exo_clm_frost_emissivity   ! ExoCAM CO2 frost
 !
 ! !ARGUMENTS:
     implicit none
@@ -415,6 +416,8 @@ contains
           else
              emg(c) = (1._r8-frac_sno(c))*exo_lnd_emis_soil + frac_sno(c)*exo_lnd_emis_snow
           end if
+          ! ExoCAM CO2 frost over the ground (only with do_exo_condense_co2)
+          call exo_clm_frost_emissivity(c, emg(c))
        end if
 
        ! Latent heat. We arbitrarily assume that the sublimation occurs
