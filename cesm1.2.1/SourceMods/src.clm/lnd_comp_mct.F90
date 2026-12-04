@@ -432,7 +432,7 @@ contains
     use spmdMod         ,only : masterproc, mpicom
     use perf_mod        ,only : t_startf, t_stopf, t_barrierf
     use clm_glclnd      ,only : clm_s2x, clm_x2s, unpack_clm_x2s
-    use shr_orb_mod     ,only : shr_orb_decl
+    use shr_orb_mod     ,only : shr_orb_decl, shr_orb_exo_day
     use clm_varorb      ,only : eccen, mvelpp, lambm0, obliqr
     use clm_cpl_indices ,only : nflds_l2x, nflds_x2l
     use mct_mod
@@ -456,6 +456,7 @@ contains
     integer :: tod_sync                   ! Sync current time of day (sec)
     integer :: ymd                        ! CLM current date (YYYYMMDD)
     integer :: yr                         ! CLM current year
+    integer :: yrp1                       ! year of nextsw_cday (ExoCAM orbit day)
     integer :: mon                        ! CLM current month
     integer :: day                        ! CLM current day
     integer :: tod                        ! CLM current time of day (sec)
@@ -583,8 +584,13 @@ contains
        call t_startf ('clm_run')
        call t_startf ('shr_orb_decl')
        calday = get_curr_calday()
-       call shr_orb_decl( calday     , eccen, mvelpp, lambm0, obliqr, declin  , eccf )
-       call shr_orb_decl( nextsw_cday, eccen, mvelpp, lambm0, obliqr, declinp1, eccf )
+       ! ExoCAM: shr_orb_decl takes the orbit day, which runs on across
+       ! calendar years (shr_orb_exo_day). nextsw_cday past 31 December falls
+       ! in the next year.
+       yrp1 = yr
+       if (nextsw_cday >= 0._r8 .and. nextsw_cday < calday - 180._r8) yrp1 = yr + 1
+       call shr_orb_decl( shr_orb_exo_day(yr, calday), eccen, mvelpp, lambm0, obliqr, declin  , eccf )
+       call shr_orb_decl( shr_orb_exo_day(yrp1, nextsw_cday), eccen, mvelpp, lambm0, obliqr, declinp1, eccf )
        call t_stopf ('shr_orb_decl')
        call clm_drv(doalb, nextsw_cday, declinp1, declin, rstwr, nlend, rdate)
        call t_stopf ('clm_run')

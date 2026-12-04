@@ -142,6 +142,7 @@
  !WOLF
        real (kind=dbl_kind) :: frac_day, day_in_year
        integer (kind=int_kind) :: ncol
+       integer (kind=int_kind) :: yrp1   ! model year of ydayp1 (ExoCAM orbit day)
 
 ! Solar declination for next time step
  
@@ -157,7 +158,12 @@
  
       if (ydayp1 > -0.5_dbl_kind) then
 
-      call shr_orb_decl(ydayp1, eccen, mvelpp, lambm0, &
+      ! ExoCAM: shr_orb_decl takes the orbit day (shr_orb_exo_day). The
+      ! model year is nyr-1 (ice_comp_mct sets nyr = year+1), and ydayp1 past
+      ! 31 December falls in the next year.
+      yrp1 = nyr - 1
+      if (ydayp1 < yday - 180._dbl_kind) yrp1 = yrp1 + 1
+      call shr_orb_decl(shr_orb_exo_day(yrp1, ydayp1), eccen, mvelpp, lambm0, &
                         obliqr, delta, eccf)
 
       coszen(:,:) = c0  ! sun at horizon

@@ -623,6 +623,42 @@ not Mars tuning; it belongs with the orbital-settings work, and a full Mars
 year (the seasonal pressure cycle) needs it. Runs shorter than 365 days are
 unaffected.
 
+**Orbit year-length fix (implemented 2026-12-03, `co2-condense` and ExoRT
+`co2-condense`).** One shared function, `shr_orb_exo_day(yr, calday)` in
+`src.share/shr_orb_mod.F90`, turns a model date into the orbit day that
+`shr_orb_decl` takes: days counted from 0Z 1 January of year 1, wrapped by
+`exo_porb`. It returns `calday` exactly when `exo_porb` = 365 (so Earth-year
+cases are bit-for-bit), and in model year 1 (so runs shorter than 365 days
+are too). The fork fixed CAM and CLM only, and did not wrap the fraction of a
+day for a non-integer `exo_porb`; here every caller of `shr_orb_decl` uses it:
+
+| Component | Where | Year passed |
+|---|---|---|
+| CAM radiation | ExoRT `exo_radiation_cam_intr` (zenith and `eccf`) via `get_curr_orbit_day()` in `time_manager` | current |
+| CLM | `lnd_comp_mct` (`declin`, `declinp1`); `clm_initializeMod` (start-up albedos, new stock copy) via `get_curr_orbit_day()` in `clm_time_manager` | current; `nextsw_cday` past 31 December gets the next year |
+| CICE | `ice_orbital` | `nyr - 1`, next year past 31 December |
+| Coupler ocean albedo | `seq_flux_mct` | the coupler's current year (see below) |
+
+Limits and side fixes:
+- The coupler's `nextsw_cday` on the one albedo step that crosses 31 December
+  is converted with the old year (orbit day a calendar year early, for one
+  step; no effect when `exo_porb` = 365). `seq_flux_ocnalb_mct` has no current
+  day to detect the wrap.
+- `ccsm_comp_mod` passed `seq_flux_ocnalb_mct` an unset `year` on its
+  initialization call (it is set there only for `orb_mode = variable_year`);
+  it is now read from the clock first.
+- The coupler keeps its existing one-day shift (`calday = nextsw_cday - 1`
+  before `shr_orb_decl`), which is unrelated to the year length.
+- The 365-day (no-leap) calendar is assumed, as everywhere in ExoCAM.
+- ExoRT's change needs this ExoCAM (it calls `get_curr_orbit_day`), so the two
+  `co2-condense` branches merge together. An older ExoCAM fails to compile
+  against it rather than running wrong.
+- Unit test: `cesm1.2.1/tests/shr_orb_exo_day/run.sh` (`exo_porb` = 365, 687,
+  10.5, 1000: exactness, range, continuity across 1 January, one wrap per
+  orbit).
+- Installed counts now aqua 52, land 65, mixed 71 files (`SoilTemperatureMod`
+  for the frost properties, then `clm_initializeMod` here): a clean build.
+
 **Mars topography longitude (2026-12-03).** `initial_files/mars/atm/
 mars_topo_modern_4x5.nc` (on `co2_claude_diag`) has its data 180° off in
 longitude: Olympus Mons at 45°E under a 0–355° coordinate. The present-day

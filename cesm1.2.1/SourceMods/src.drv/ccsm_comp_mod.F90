@@ -2404,6 +2404,10 @@ subroutine ccsm_init()
          elseif (trim(aoflux_grid) == 'exch') then
             call seq_flux_initexch_mct(cdata_ax,cdata_ox)
          endif
+         ! ExoCAM: year is otherwise set here only for orb_mode variable_year;
+         ! seq_flux_ocnalb_mct needs the model year (orbit day, frac_day).
+         call seq_timemgr_EClockGetData( EClock_d, curr_ymd=ymd)
+         call shr_cal_date2ymd(ymd,year,month,day)
          do exi = 1,num_inst_xao
 !tcx is this correct? relation between xao and frc for ifrad and ofrad
             efi = mod((exi-1),num_inst_frc) + 1

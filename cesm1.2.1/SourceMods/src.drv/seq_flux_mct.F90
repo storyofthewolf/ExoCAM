@@ -3,7 +3,7 @@ module seq_flux_mct
   use shr_kind_mod,      only: r8 => shr_kind_r8, in=>shr_kind_in
   use shr_sys_mod,       only: shr_sys_abort
   use shr_flux_mod,      only: shr_flux_atmocn
-  use shr_orb_mod,       only: shr_orb_params, shr_orb_cosz, shr_orb_decl
+  use shr_orb_mod,       only: shr_orb_params, shr_orb_cosz, shr_orb_decl, shr_orb_exo_day
   use shr_mct_mod
   use exoplanet_mod,     only: exo_albdir, exo_albdif, exo_ndays
 
@@ -544,7 +544,11 @@ contains
        if (nextsw_cday >= -0.5_r8) then
           calday = nextsw_cday
           calday = calday-1.
-          call shr_orb_decl(calday, eccen, mvelpp,lambm0, obliqr, delta, eccf)
+          ! ExoCAM: shr_orb_decl takes the orbit day (shr_orb_exo_day). year
+          ! is the coupler's current year, so on the one albedo step whose
+          ! nextsw_cday has crossed 31 December the orbit day is a calendar
+          ! year early (no effect when exo_porb = 365).
+          call shr_orb_decl(shr_orb_exo_day(year, calday), eccen, mvelpp,lambm0, obliqr, delta, eccf)
   
           !! WOLF, Adjust zenith angle calculation for different rotation rates
           calday = calday + 365.*year
