@@ -2,6 +2,8 @@
 
 **Status:** agreed 2026-11-21. Phase 0 baselines recorded for aqua and mixed; Phase 1 steps 1–4 done and BFB for aqua and mixed (2026-11-22); steps 5–6 (one `exoplanet_mod.F90`, shared namelists) added 2026-11-23; steps 5 and 6 done 2026-12-02, verified locally and on Discover (`preview_namelists`: only `fincl1` changes). Land baseline (Ben1 hybrid) recorded and BFB (2026-11-23). Phase 2 deferred past 2.0 (2026-11-23): `exoplanet_mod.F90` stays compile-time; 2a reverted. CO₂ condensation and a cleaner CARMA moved into 2.0 (2026-12-02); CO₂ condensation designed (Phase 3b), on branch `co2-condense`. This is the working plan; edit it as decisions land.
 
+**Run records** (trials, Discover paths, results; exocam-operations `dev/`): Phases 0–1 `dev/exocam2`; Phase 3 `dev/exort-v2`; Phase 3b `dev/co2-condense`; the dry `cam_land_fv` start found in Phase 0 `dev/dry-start` (a 2.x item).
+
 ## Decisions
 
 - **ExoCAM 2.0 is an infrastructure release.** The model keeps its current
