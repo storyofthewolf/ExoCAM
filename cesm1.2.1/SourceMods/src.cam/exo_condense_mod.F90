@@ -709,6 +709,14 @@ subroutine exo_condense_co2(state, pbuf, co2snow, ptend)
   !! ------------------------
   do nt = 1, nsubsteps_co2cld
 
+    ! a layer with no cloud this substep has no tendency (the values are set
+    ! only for cloudy layers, and every layer adds them to the diagnostics)
+    cond_tend(:,:) = 0.0_r8
+    cld_tend(:,:)  = 0.0_r8
+    temp_tend(:,:) = 0.0_r8
+    pot_tend(:,:)  = 0.0_r8
+    heat_tend(:,:) = 0.0_r8
+
     ! Condensation and nucleation temperatures from the evolving mid-layer
     ! pressure: as condensation thins a column its frost point falls, which
     ! limits further condensation.
