@@ -459,7 +459,6 @@ contains
     integer :: yr                         ! CLM current year
     integer :: yrp1                       ! year of nextsw_cday (ExoCAM orbit day)
     integer :: cpl_dt                     ! land coupling interval (s), ExoCAM CO2 exchange
-    integer :: g, i                       ! gridcell, attribute vector indices
     real(r8):: co2dep_g, co2frost_g       ! ExoCAM: gridcell CO2 deposition and frost
     integer :: mon                        ! CLM current month
     integer :: day                        ! CLM current day
