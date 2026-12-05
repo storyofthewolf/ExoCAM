@@ -17,7 +17,15 @@ module exo_condense_mod
 !   exo_condense_tend      (tphysbc) gas <-> ice in the air; ice falls; what
 !                          reaches the ground leaves as snowfall (cam_out%co2snow)
 !   exo_condense_srf_tend  (tphysac) gas <-> surface frost: the merged deposition
-!                          rate from the surface models (cam_in%co2dep)
+!                          from the surface models (cam_in%co2dep_mass)
+! Through the coupler the exchange is counted in mass per coupling interval, so
+! that each kilogram crosses once however many steps a model takes in an
+! interval (CAM and CLM both take two in the first interval of a startup or
+! hybrid run). Snowfall accumulates in cam_out%co2snow_mass over the steps of an
+! interval and is sent as mass / interval; an imported deposition becomes
+! cam_in%co2dep_mass (rate x interval) and is applied by the first tphysac
+! after the import only (exo_condense_import, exo_condense_dep_applied, called
+! from atm_comp_mct). The surface models do the same on their side.
 ! Both change the air mass only through exo_condense_mass_change, which keeps
 ! every tracer's mass, the dry-pressure fields and the water reference used by
 ! physics_dme_adjust (QINI) consistent with the new pdel. Both run inside
@@ -49,6 +57,9 @@ public exo_condense_srf_tend   ! tphysac: gas exchanged with surface frost
 public exo_condense_diag_calc  ! tphysbc, before radiation: ice path (for ExoRT) and the CO2 budget
 public exo_condense_budget     ! phys_run1, after tphysbc: global CO2 total to atm.log each step
 public exo_condense_check      ! around both steps: stop, with the column, on a non-finite state
+public exo_condense_import     ! atm_comp_mct, after each import: start a coupling interval's exchange
+public exo_condense_dep_applied ! atm_comp_mct, after cam_run2: the imported deposition is used
+public exo_condense_rcpl_dt    ! 1 / coupling interval (1/s), for the snowfall export
 
 
 ! Global variables
@@ -90,6 +101,7 @@ real(r8), parameter :: srf_min_layer_frac = 0.01_r8
 !! global CO2 budget line in atm.log every step (exo_condense_budget)
 logical,  parameter :: co2_budget_print = .true.
 real(r8) :: co2_total0 = -1.0_r8          ! global mean total at the first step (kg/m2)
+real(r8) :: exo_condense_rcpl_dt = 0.0_r8 ! 1 / atmosphere coupling interval (1/s); 0 before the first import
 integer, parameter :: ncolflds = 5        ! gas, ice, frost, in transit, total
 real(r8), parameter :: rad2deg = 180._r8/SHR_CONST_PI
 
@@ -179,13 +191,14 @@ subroutine exo_condense_init
   call addfld('CO2FROST', 'kg/m2',   1, 'A', 'CO2 surface frost, grid-box mean', phys_decomp)
 
   ! CO2 budget. The global mean of CO2_COL_TOT is conserved: gas, airborne
-  ! ice, surface frost, and the snowfall sent this step but not yet on the
-  ! surface (CO2_COL_XFR). Deposition is already in both gas and frost when
-  ! these are written (it is applied in tphysac, before tphysbc).
+  ! ice, surface frost, and the snowfall of this coupling interval not yet
+  ! on the surface (CO2_COL_XFR, cam_out%co2snow_mass). Deposition is already
+  ! in both gas and frost when these are written (it is applied in tphysac,
+  ! before tphysbc).
   call addfld('CO2_COL_GAS', 'kg/m2', 1, 'A', 'CO2 column mass in gas (dry air mass x exo_co2mmr)', phys_decomp)
   call addfld('CO2_COL_ICE', 'kg/m2', 1, 'A', 'CO2 column mass in airborne ice (CLDICE_CO2)',       phys_decomp)
   call addfld('CO2_COL_SRF', 'kg/m2', 1, 'A', 'CO2 surface frost (from the surface models)',        phys_decomp)
-  call addfld('CO2_COL_XFR', 'kg/m2', 1, 'A', 'CO2 snowfall sent to the surface, not yet arrived',  phys_decomp)
+  call addfld('CO2_COL_XFR', 'kg/m2', 1, 'A', 'CO2 snowfall of this coupling interval, not yet on the surface', phys_decomp)
   call addfld('CO2_COL_TOT', 'kg/m2', 1, 'A', 'CO2 column total: gas + ice + frost + in transit',   phys_decomp)
 
 end subroutine exo_condense_init
@@ -357,7 +370,6 @@ subroutine co2_columns(state, cam_in, cam_out, col)
 ! air mass times exo_co2mmr (all of it, for a pure CO2 atmosphere).
 !
   use camsrfexch,   only: cam_in_t, cam_out_t
-  use time_manager, only: get_step_size
 
   type(physics_state), intent(in)  :: state
   type(cam_in_t),      intent(in)  :: cam_in
@@ -365,10 +377,8 @@ subroutine co2_columns(state, cam_in, cam_out, col)
   real(r8),            intent(out) :: col(pcols,ncolflds)
 
   integer  :: i, k, ncol
-  real(r8) :: dtime
 
   ncol  = state%ncol
-  dtime = get_step_size()
   col(:,:) = 0._r8
   do k = 1, pver
     do i = 1, ncol
@@ -378,7 +388,7 @@ subroutine co2_columns(state, cam_in, cam_out, col)
   enddo
   do i = 1, ncol
     col(i,3) = cam_in%co2frost(i)
-    col(i,4) = cam_out%co2snow(i)*dtime
+    col(i,4) = cam_out%co2snow_mass(i)
     col(i,5) = col(i,1) + col(i,2) + col(i,3) + col(i,4)
   enddo
 
@@ -389,10 +399,12 @@ end subroutine co2_columns
 subroutine exo_condense_tend(state, pbuf, cam_out, ptend)
 !-----------------------------------------------------------------------
 ! Condensation, sublimation and sedimentation of CO2 in the air (tphysbc).
-! Sets cam_out%co2snow, the CO2 ice reaching the ground (kg/m2/s).
+! Sets cam_out%co2snow, the CO2 ice reaching the ground this step (kg/m2/s),
+! and adds it to cam_out%co2snow_mass, the snowfall the next export sends.
 !
   use physics_buffer, only: physics_buffer_desc
   use camsrfexch,     only: cam_out_t
+  use time_manager,   only: get_step_size
 
   type(physics_state),       intent(inout) :: state
   type(physics_buffer_desc), pointer       :: pbuf(:)
@@ -400,11 +412,15 @@ subroutine exo_condense_tend(state, pbuf, cam_out, ptend)
   type(physics_ptend),       intent(out)   :: ptend
 
   logical :: lq(pcnst)
+  integer :: ncol
 
   lq(:) = .true.     ! every constituent: their mass is kept as the air mass changes
   call physics_ptend_init(ptend, state%psetcols, 'exo_condense_co2', ls=.true., lq=lq)
 
   call exo_condense_co2(state, pbuf, cam_out%co2snow, ptend)
+
+  ncol = state%ncol
+  cam_out%co2snow_mass(:ncol) = cam_out%co2snow_mass(:ncol) + cam_out%co2snow(:ncol)*get_step_size()
 
 end subroutine exo_condense_tend
 
@@ -412,9 +428,10 @@ end subroutine exo_condense_tend
 !=======================================================================
 subroutine exo_condense_srf_tend(state, pbuf, cam_in, ptend)
 !-----------------------------------------------------------------------
-! Gas exchanged with surface frost (tphysac). cam_in%co2dep is the surface
-! models' deposition rate merged by the coupler (kg/m2/s; + = deposited, the
-! gas leaves the air; - = sublimated, it returns). Deposition is taken from
+! Gas exchanged with surface frost (tphysac). cam_in%co2dep_mass is the surface
+! models' deposition merged by the coupler, for the coupling interval and not
+! yet applied (kg/m2; + = deposited, the gas leaves the air; - = sublimated,
+! it returns; zero after the interval's first tphysac). Deposition is taken from
 ! the lowest layer, then the next one up if needed, each keeping at least
 ! srf_min_layer_frac of its mass; sublimated gas enters the lowest layer.
 ! The gas enters and leaves at the layer temperature.
@@ -441,7 +458,7 @@ subroutine exo_condense_srf_tend(state, pbuf, cam_in, ptend)
 
   pdel_new(:ncol,:) = state%pdel(:ncol,:)
   do i = 1, ncol
-    dp = cam_in%co2dep(i) * dtime * SHR_CONST_G    ! [Pa] to remove (+) or add (-)
+    dp = cam_in%co2dep_mass(i) * SHR_CONST_G       ! [Pa] to remove (+) or add (-)
     if (dp < 0._r8) then
       pdel_new(i,pver) = pdel_new(i,pver) - dp
     else if (dp > 0._r8) then
@@ -459,6 +476,52 @@ subroutine exo_condense_srf_tend(state, pbuf, cam_in, ptend)
   call exo_condense_mass_change(state, pbuf, pdel_new, dtime, ptend)
 
 end subroutine exo_condense_srf_tend
+
+
+!=======================================================================
+subroutine exo_condense_import(cam_in, cam_out, cpl_dt)
+!-----------------------------------------------------------------------
+! After each import from the coupler (atm_comp_mct): the deposition of the
+! interval just imported is to be applied once, and the snowfall count for
+! the next export starts from zero. cpl_dt is the atmosphere coupling
+! interval (s).
+!
+  use ppgrid,     only: begchunk, endchunk
+  use camsrfexch, only: cam_in_t, cam_out_t
+
+  type(cam_in_t),  intent(inout) :: cam_in(begchunk:endchunk)
+  type(cam_out_t), intent(inout) :: cam_out(begchunk:endchunk)
+  real(r8),        intent(in)    :: cpl_dt
+  integer :: c
+
+  if (.not. do_exo_condense_co2) return
+  exo_condense_rcpl_dt = 1.0_r8/cpl_dt
+  do c = begchunk, endchunk
+    cam_in(c)%co2dep_mass(:)   = cam_in(c)%co2dep(:)*cpl_dt
+    cam_out(c)%co2snow_mass(:) = 0._r8
+  enddo
+
+end subroutine exo_condense_import
+
+
+!=======================================================================
+subroutine exo_condense_dep_applied(cam_in)
+!-----------------------------------------------------------------------
+! After cam_run2 (atm_comp_mct): tphysac has applied the imported
+! deposition, so a further step in the same coupling interval adds none.
+!
+  use ppgrid,     only: begchunk, endchunk
+  use camsrfexch, only: cam_in_t
+
+  type(cam_in_t), intent(inout) :: cam_in(begchunk:endchunk)
+  integer :: c
+
+  if (.not. do_exo_condense_co2) return
+  do c = begchunk, endchunk
+    cam_in(c)%co2dep_mass(:) = 0._r8
+  enddo
+
+end subroutine exo_condense_dep_applied
 
 
 !! Private subroutines !!

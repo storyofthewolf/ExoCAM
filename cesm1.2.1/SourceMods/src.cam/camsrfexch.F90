@@ -79,7 +79,8 @@ module camsrfexch
      real(r8) :: dstdry3(pcols)      ! dry deposition of dust (bin3)
      real(r8) :: dstwet4(pcols)      ! wet deposition of dust (bin4)
      real(r8) :: dstdry4(pcols)      ! dry deposition of dust (bin4)
-     real(r8) :: co2snow(pcols)      ! ExoCAM: CO2 snowfall to the surface (kg/m2/s), do_exo_condense_co2
+     real(r8) :: co2snow(pcols)      ! ExoCAM: CO2 snowfall to the surface this step (kg/m2/s), do_exo_condense_co2
+     real(r8) :: co2snow_mass(pcols) ! ExoCAM: CO2 snowfall since the last import, sent at the next export (kg/m2)
   end type cam_out_t
 
 !---------------------------------------------------------------------------
@@ -121,6 +122,7 @@ module camsrfexch
      real(r8), pointer, dimension(:,:) :: depvel ! deposition velocities
      real(r8) :: co2dep(pcols)           ! ExoCAM: CO2 deposited as surface frost (+) or sublimated (-) (kg/m2/s)
      real(r8) :: co2frost(pcols)         ! ExoCAM: CO2 surface frost, grid-box mean (kg/m2)
+     real(r8) :: co2dep_mass(pcols)      ! ExoCAM: CO2 deposition of this coupling interval not yet applied (kg/m2)
   end type cam_in_t
 
   logical :: dust = .false.     ! .true. => aerosol dust package is being used
@@ -230,6 +232,7 @@ CONTAINS
        cam_in(c)%ssq      (:) = 0._r8
        cam_in(c)%co2dep   (:) = 0._r8
        cam_in(c)%co2frost (:) = 0._r8
+       cam_in(c)%co2dep_mass(:) = 0._r8
        if (lnd_drydep .and. n_drydep>0) then
           cam_in(c)%depvel (:,:) = 0._r8
        endif
@@ -317,6 +320,7 @@ CONTAINS
        cam_out(c)%dstdry4(:)  = 0._r8
        cam_out(c)%dstwet4(:)  = 0._r8
        cam_out(c)%co2snow(:)  = 0._r8
+       cam_out(c)%co2snow_mass(:) = 0._r8
     end do
 
   end subroutine atm2hub_alloc

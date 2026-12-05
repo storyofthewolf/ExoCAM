@@ -434,7 +434,8 @@ contains
     use clm_glclnd      ,only : clm_s2x, clm_x2s, unpack_clm_x2s
     use shr_orb_mod     ,only : shr_orb_decl, shr_orb_exo_day
     use clm_varorb      ,only : eccen, mvelpp, lambm0, obliqr
-    use clm_cpl_indices ,only : nflds_l2x, nflds_x2l
+    use clm_cpl_indices ,only : nflds_l2x, nflds_x2l, index_l2x_Fall_co2dep, index_l2x_Sl_co2frost
+    use exo_clm_condense,only : exo_clm_condense_import, exo_clm_condense_gcell, exo_clm_condense_sent
     use mct_mod
     use ESMF
     implicit none
@@ -457,6 +458,9 @@ contains
     integer :: ymd                        ! CLM current date (YYYYMMDD)
     integer :: yr                         ! CLM current year
     integer :: yrp1                       ! year of nextsw_cday (ExoCAM orbit day)
+    integer :: cpl_dt                     ! land coupling interval (s), ExoCAM CO2 exchange
+    integer :: g, i                       ! gridcell, attribute vector indices
+    real(r8):: co2dep_g, co2frost_g       ! ExoCAM: gridcell CO2 deposition and frost
     integer :: mon                        ! CLM current month
     integer :: day                        ! CLM current day
     integer :: tod                        ! CLM current time of day (sec)
@@ -526,6 +530,9 @@ contains
 
     call t_startf ('lc_lnd_import')
     call lnd_import_mct( x2l_l, clm_a2l, begg, endg )
+    ! ExoCAM CO2: the interval's snowfall is laid down once (exo_clm_condense)
+    call seq_timemgr_EClockGetData(EClock, dtime=cpl_dt)
+    call exo_clm_condense_import( real(cpl_dt, r8) )
     
     ! Map to clm (only when state and/or fluxes need to be updated)
 
@@ -644,6 +651,18 @@ contains
     call mct_aVect_copy( l2x_l_SUM, l2x_l )
     call mct_aVect_zero( l2x_l_SUM) 
     avg_count = 0                   
+
+    ! ExoCAM CO2: send the whole interval's deposition and the frost now, not
+    ! the step average above (which drops nstep 0's step), then restart the count
+    if (index_l2x_Fall_co2dep /= 0) then
+       do g = begg, endg
+          i = 1 + (g - begg)
+          call exo_clm_condense_gcell(g, co2dep_g, co2frost_g)
+          l2x_l%rAttr(index_l2x_Fall_co2dep,i) = co2dep_g
+          l2x_l%rAttr(index_l2x_Sl_co2frost,i) = co2frost_g
+       enddo
+    endif
+    call exo_clm_condense_sent()
 
     if (create_glacier_mec_landunit) then
        call seq_infodata_GetData(infodata, glcrun_alarm = glcrun_alarm )

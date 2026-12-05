@@ -11,6 +11,15 @@ module exo_clm_condense
 !   co2frost     (column, out)   CO2 frost (kg/m2)
 ! Active only with do_exo_condense_co2. Lakes and urban columns get no frost.
 !
+! Through the coupler the exchange is counted in mass per coupling interval,
+! so each kilogram crosses once however many steps CLM takes in an interval
+! (two in the first interval of a startup or hybrid run: nstep 0 and 1). An
+! import's snowfall becomes co2snow_pend (rate x interval), laid down by the
+! interval's first step only; the deposition of every step in the interval
+! adds up in co2dep_acc and is exported as co2dep_acc / interval
+! (exo_clm_condense_import, exo_clm_condense_gcell, exo_clm_condense_sent,
+! called from lnd_comp_mct).
+!
 ! The frost is an enthalpy buffer on the top soil (or snow) layer. After
 ! CLM's own temperature solve, the energy needed to bring that layer to the
 ! CO2 frost point, E = cv1*(tcond - T1), is the residual passed to the shared
@@ -44,6 +53,8 @@ module exo_clm_condense
   public :: exo_clm_co2frost           ! the step's frost update (from clm_driver)
   public :: exo_clm_condense_restart   ! restart define/read/write (from restFileMod)
   public :: exo_clm_condense_gcell     ! gridcell values for the coupler (from lnd_export_mct)
+  public :: exo_clm_condense_import    ! after each import: the interval's snowfall (from lnd_run_mct)
+  public :: exo_clm_condense_sent      ! after each export: the deposition count restarts (from lnd_run_mct)
   public :: exo_clm_frost_albedo       ! frost over the ground albedo (from SurfaceAlbedo)
   public :: exo_clm_frost_emissivity   ! frost over the ground emissivity (from Biogeophysics1)
   public :: exo_clm_frost_thk          ! deep frost conducts like CO2 ice (from SoilThermProp)
@@ -54,6 +65,9 @@ module exo_clm_condense
   real(r8), public, pointer :: co2dep(:)       => null()   ! column:   CO2 deposited (+) / sublimated (-) (kg/m2/s)
   real(r8),         pointer :: co2_lhflx(:)    => null()   ! column:   latent heat released into the surface (W/m2)
   real(r8),         pointer :: frac_co2(:)     => null()   ! column:   fraction of the ground under frost
+  real(r8),         pointer :: co2snow_pend(:) => null()   ! gridcell: imported snowfall not yet laid down (kg/m2)
+  real(r8),         pointer :: co2dep_acc(:)   => null()   ! column:   deposition since the last export (kg/m2)
+  real(r8) :: rcpl_dt = 0._r8                              ! 1 / land coupling interval (1/s); 0 before the first import
 
 !=======================================================================
 contains
@@ -75,6 +89,8 @@ contains
     allocate(co2dep(begc:endc));       co2dep(:)       = 0._r8
     allocate(co2_lhflx(begc:endc));    co2_lhflx(:)    = 0._r8
     allocate(frac_co2(begc:endc));     frac_co2(:)     = 0._r8
+    allocate(co2snow_pend(begg:endg)); co2snow_pend(:) = 0._r8
+    allocate(co2dep_acc(begc:endc));   co2dep_acc(:)   = 0._r8
 
     call hist_addfld1d(fname='CO2FROST', units='kg/m^2', avgflag='A', &
          long_name='CO2 surface frost', ptr_col=co2frost)
@@ -135,7 +151,7 @@ contains
        if (cv1 <= 0._r8) cycle
 
        eresid = cv1*(tcond - t1)/dtime        ! W/m2 needed to bring the top layer to tcond
-       snow   = forc_co2snow(g)*dtime         ! kg/m2 this step
+       snow   = co2snow_pend(g)               ! kg/m2: the interval's snowfall, on its first step
 
        call shr_condense_co2_frost(dtime, t1, tcond, eresid, co2frost(c), snow, &
                                    frost_new, dmass, lh, atfp)
@@ -147,18 +163,52 @@ contains
           ces%t_grnd(c)     = ces%t_soisno(c,j)
        endif
 
-       co2frost(c)  = frost_new
-       co2dep(c)    = dmass/dtime
-       co2_lhflx(c) = lh
-       frac_co2(c)  = frost_cover(co2frost(c))
+       co2frost(c)   = frost_new
+       co2dep(c)     = dmass/dtime
+       co2dep_acc(c) = co2dep_acc(c) + dmass
+       co2_lhflx(c)  = lh
+       frac_co2(c)   = frost_cover(co2frost(c))
+    enddo
+
+    ! the snowfall is laid down once: later steps in the interval get none
+    do fc = 1, num_nolakec
+       co2snow_pend(col%gridcell(filter_nolakec(fc))) = 0._r8
     enddo
 
   end subroutine exo_clm_co2frost
 
   !-----------------------------------------------------------------------
 
+  subroutine exo_clm_condense_import(cpl_dt)
+    ! After each import (lnd_run_mct): the imported snowfall rate, over the
+    ! land coupling interval cpl_dt (s), is the mass the interval lays down.
+    use decompMod, only : get_proc_bounds
+
+    real(r8), intent(in) :: cpl_dt
+    integer :: begg, endg
+
+    if (.not. do_exo_condense_co2) return
+    call get_proc_bounds(begg, endg)
+    rcpl_dt = 1._r8/cpl_dt
+    co2snow_pend(begg:endg) = forc_co2snow(begg:endg)*cpl_dt
+
+  end subroutine exo_clm_condense_import
+
+  !-----------------------------------------------------------------------
+
+  subroutine exo_clm_condense_sent()
+    ! After the export at the end of lnd_run_mct: the deposition count
+    ! starts again for the next interval.
+    if (.not. do_exo_condense_co2) return
+    co2dep_acc(:) = 0._r8
+  end subroutine exo_clm_condense_sent
+
+  !-----------------------------------------------------------------------
+
   subroutine exo_clm_condense_gcell(g, dep, frost)
-    ! Land-area mean of the column fields in gridcell g, for the coupler.
+    ! Land-area mean of the column fields in gridcell g, for the coupler:
+    ! the deposition of the interval so far over the interval (kg/m2/s), and
+    ! the frost now (kg/m2).
     use clmtype, only : grc, col
 
     integer,  intent(in)  :: g
@@ -169,7 +219,7 @@ contains
     frost = 0._r8
     if (.not. do_exo_condense_co2) return
     do c = grc%coli(g), grc%colf(g)
-       dep   = dep   + co2dep(c)*col%wtgcell(c)
+       dep   = dep   + co2dep_acc(c)*rcpl_dt*col%wtgcell(c)
        frost = frost + co2frost(c)*col%wtgcell(c)
     enddo
 
