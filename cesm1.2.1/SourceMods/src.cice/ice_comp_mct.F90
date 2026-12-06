@@ -74,6 +74,8 @@ module ice_comp_mct
   use ice_global_reductions
   use ice_broadcast
   use CICE_RunMod
+  use exo_cice_condense, only : exo_cice_condense_import, exo_cice_co2frost, &
+                                exo_cice_condense_export, exo_cice_condense_sent   ! ExoCAM CO2 frost on sea ice
 
 ! !PUBLIC MEMBER FUNCTIONS:
   implicit none
@@ -615,6 +617,9 @@ contains
        call t_stopf ('cice_run_therm2')
     end if
 
+    ! ExoCAM: CO2 frost on the ice, on the ice area the coupler will see
+    call exo_cice_co2frost(dt)
+
 !   !-----------------------------------------------------------------
 !   ! dynamics, transport, ridging
 !   !-----------------------------------------------------------------
@@ -1098,10 +1103,15 @@ contains
                i2x_i%rAttr(index_i2x_Fioi_salt ,n)   = fsalt(i,j,iblk)   ! salt flux from melting   ???
                i2x_i%rAttr(index_i2x_Fioi_taux ,n)   = tauxo(i,j,iblk)   ! stress : i/o zonal       ???
                i2x_i%rAttr(index_i2x_Fioi_tauy ,n)   = tauyo(i,j,iblk)   ! stress : i/o meridional  ???
+
+               !--- ExoCAM CO2 frost on the ice (do_exo_condense_co2 only)
+               call exo_cice_condense_export(i2x_i, n, i, j, iblk, ailohi(i,j,iblk))
             end if
          enddo    !i
          enddo    !j
      enddo        !iblk
+
+     call exo_cice_condense_sent()   ! ExoCAM: the CO2 deposition count restarts
 
   end subroutine ice_export_mct
 
@@ -1382,6 +1392,8 @@ contains
       enddo
       !$OMP END PARALLEL DO
       call t_stopf ('cice_imp_atm')
+
+      call exo_cice_condense_import(x2i_i)   ! ExoCAM: CO2 snowfall and surface pressure
 
    end subroutine ice_import_mct
 

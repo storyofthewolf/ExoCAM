@@ -1062,10 +1062,13 @@ module seq_flds_mod
      !   Faxa_co2snow  atm -> surfaces: CO2 snowfall (kg/m2/s, + down)
      !   F??x_co2dep   surfaces -> atm: CO2 deposited as frost (+, the gas leaves
      !                 the air) or sublimated (-) (kg/m2/s); the coupler merges
-     !                 Fall_ (land), and later Faii_ (ice), by area fraction
-     !   S?_co2frost   surfaces -> atm: CO2 frost (kg/m2), merged into Sx_
-     ! Today only the land model exchanges frost; the ice and ocean models will
-     ! add their Faii_/Faox_ and Si_/So_ versions of the same fields.
+     !                 Fall_ (land), Faii_ (sea ice) and Faox_ (open ocean, computed
+     !                 by the coupler) by area fraction
+     !   S?_co2frost   surfaces -> atm: CO2 frost (kg/m2), merged into Sx_; land
+     !                 (Sl_) and sea ice (Si_). The open ocean holds no frost.
+     !   Faox_co2lh    coupler -> ocean, as Foxx_co2lh: the latent heat the open
+     !                 ocean gives up sublimating the CO2 snow that reaches it
+     !                 (W/m2, - = the ocean loses heat)
      !----------------------------------------------------------
      if (do_exo_condense_co2) then
         call seq_flds_add(a2x_fluxes,"Faxa_co2snow")
@@ -1094,6 +1097,38 @@ module seq_flds_mod
         attname  = 'Sl_co2frost'
         call metadata_set(attname, longname, stdname, units)
         attname  = 'Sx_co2frost'
+        call metadata_set(attname, longname, stdname, units)
+
+        ! sea ice: snowfall in, deposition and frost out (per unit ice area)
+        call seq_flds_add(x2i_fluxes,"Faxa_co2snow")
+        call seq_flds_add(i2x_fluxes,"Faii_co2dep")
+        longname = 'CO2 deposited as surface frost (+) or sublimated (-)'
+        stdname  = 'co2_frost_deposition_flux'
+        units    = 'kg m-2 s-1'
+        attname  = 'Faii_co2dep'
+        call metadata_set(attname, longname, stdname, units)
+        call seq_flds_add(i2x_states,"Si_co2frost")
+        longname = 'CO2 surface frost'
+        stdname  = 'co2_frost_amount'
+        units    = 'kg m-2'
+        attname  = 'Si_co2frost'
+        call metadata_set(attname, longname, stdname, units)
+
+        ! open ocean: snowfall that reaches it sublimates at once (seq_flux_mct)
+        call seq_flds_add(xao_fluxes,"Faox_co2dep")
+        longname = 'CO2 deposited as surface frost (+) or sublimated (-)'
+        stdname  = 'co2_frost_deposition_flux'
+        units    = 'kg m-2 s-1'
+        attname  = 'Faox_co2dep'
+        call metadata_set(attname, longname, stdname, units)
+        call seq_flds_add(xao_fluxes,"Faox_co2lh")
+        call seq_flds_add(x2o_fluxes,"Foxx_co2lh")
+        longname = 'Heat flux into the ocean from sublimating CO2 snow'
+        stdname  = 'co2_sublimation_heat_flux'
+        units    = 'W m-2'
+        attname  = 'Faox_co2lh'
+        call metadata_set(attname, longname, stdname, units)
+        attname  = 'Foxx_co2lh'
         call metadata_set(attname, longname, stdname, units)
      endif
 

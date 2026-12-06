@@ -563,7 +563,8 @@ type and redo each surface's energy balance.
 4. A short Mars case, set up by hand in the Discover sandbox: read the budget
    table. Then the Olympus Mons check (fork open item 2) and C3 (the
    unconditional `t_grnd = tcond` clamp).
-5. Then docn and cice adapters, for aqua and mixed.
+5. Then docn and cice adapters, for aqua and mixed. **Written 2026-12-05**
+   (owner's choices; compile-checked, not yet built; see below).
 **Frost surface properties, written 2026-12-03 (group (a); compile-checked,
 not yet run).** In `exo_clm_condense`: cover fraction f = d/(d + 10·`zlnd`)
 (d the frost depth; CLM 4.0's old snow-cover form, half cover at 10 cm,
@@ -587,6 +588,55 @@ north/south cap albedos, the dataset roughness.
    caveat, not a target: its result depends on multi-stream, multiple-
    scattering RT, which ExoRT and the Forget model (two-stream) are not.
    casemgr needs to pass `-cppdefs '-DEXORT_CO2CLD'` for such a case.
+
+**Sea ice and open ocean (step 5), written 2026-12-05 (owner's choices).**
+CO₂ frost never lies on open water (owner: too warm), but it can on sea ice
+over a cold planet.
+- **Open ocean: the ocean pays.** CO₂ snow that reaches open water sublimates
+  at once. The coupler computes this with the other atmosphere–ocean fluxes
+  (`seq_flux_atmocn_mct`): `Faox_co2dep = −Faxa_co2snow` returns the gas,
+  merged into `Faxx_co2dep` by the open-ocean fraction, and
+  `Faox_co2lh = −L·snow` goes to the ocean as `Foxx_co2lh`, one separate term
+  in docn's slab-ocean budget. The warm air over open water already
+  sublimates most falling CO₂ ice, so this mostly catches ice edges.
+  `aoflux_grid = exch` is refused with the flag on.
+- **Sea ice: one reservoir per cell.** `src.cice/exo_cice_condense.F90` (an
+  adapter around `shr_condense_co2_frost`, like CLM's) holds the frost in kg
+  per m² of cell, the same per unit ice area on every thickness category.
+  - Ice-area changes (growth, melt, the ITD) need no bookkeeping: the frost
+    spreads over new ice and gathers onto what remains.
+  - Exports `Faii_co2dep` and `Si_co2frost` are per unit ice area (divided by
+    `ailohi`), so the coupler's ice-fraction merge returns the cell's own
+    values.
+  - The update runs once per ice step, after `step_therm2` and before
+    `coupling_prep`, on the ice area the coupler will see. CICE takes one step
+    per coupling interval.
+  - Each category's top layer (snow deeper than `hs_min`, else the top ice
+    layer) is the enthalpy buffer, as on land:
+    - its heat capacity, with the brine term, sets the residual;
+    - the layer's enthalpy gains L·dmass exactly;
+    - its new temperature becomes the category's `Tsfc`.
+  - Stock copy `ice_restart.F90` carries `co2frost`; a restart without it
+    starts bare. Hooks are in `ice_comp_mct` (import, step, export).
+  - Needs `heat_capacity` and netCDF restarts (refused otherwise).
+  - Limit: frost on a cell whose ice vanishes entirely in one step cannot be
+    exported (ice fraction 0). It is held until ice returns and logged; it
+    needs ice below the CO₂ frost point to melt away in one step.
+  - The frost's heat capacity and its albedo and emissivity are not applied on
+    ice yet: mass first, as on land.
+- **Checks.** A stub-driven run of the CICE update closes mass and energy to
+  1.8e-16 and 4.2e-16 relative through deposition, snowfall and a forced warm
+  spell. After a warm spell the shared reservoir keeps moving frost onto the
+  warm categories, so the last of it decays geometrically (to 1e-45 kg/m²)
+  rather than ending at exactly zero.
+- **Test case** (owner): a Mars-orbit aquaplanet at 2 bar (`cam_aqua_fv` with
+  the Mars land case's planet values, a shallow slab, from an aqua IC rescaled
+  to 2 bar). Then flag-off BFB again for aqua, land and mixed, and the land
+  Mars case unchanged with the flag on.
+- **Coupling cadence:** a surface that exchanges CO₂ (land, ice) must couple
+  as often as the atmosphere, since CAM applies each import once per its own
+  interval. The open-ocean return is computed by the coupler at every
+  atmosphere coupling, whatever the ocean's cadence.
 
 **Step 1 sort (2026-12-02).** The 12 changed files with no CO₂ edits, against
 1.x `cam_land_fv` at `5b64faa`:
