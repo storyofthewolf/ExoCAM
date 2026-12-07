@@ -664,7 +664,7 @@ over a cold planet.
   atmosphere coupling, whatever the ocean's cadence.
 
 **Frost surface properties on sea ice, written 2026-12-06 (owner's choices;
-on `co2-condense`, not yet run).** As on land, over the frost-covered
+on `co2-condense`, tested 2026-12-07, below).** As on land, over the frost-covered
 fraction c the ice takes the frost albedo (`exo_co2_alvis/alnir`) and
 emissivity (`exo_co2_emis`). c = d/(d + 10·z0) is now one shared function,
 `shr_condense_frost_cover` (land calls it with `zlnd`, bit for bit; sea ice
@@ -688,6 +688,15 @@ The frost is one value per cell, so c is the same on every category.
   (owner, 2026-12-06: deferred; thick frost on thin ice only).
 - With no frost every changed expression is the stock one, so flag-off and
   frost-free runs stay bit for bit.
+- Tested 2026-12-07 (`dev/co2-condense`): mixed with the flag on, aqua with
+  it off, and Mars land with frost are each bit for bit with the runs before
+  the change. The 1-bar Mars-orbit ice aquaplanet (one Mars year) conserves
+  CO₂ as before (8e-14 relative), and frosted ice sits at the frost point.
+  Its southern frost peak is 8% higher than without the properties, against
+  an expected decrease. Early in the season the frost sublimes 10% faster
+  (the emissivity's direct effect), but snowfall later outweighs it. With
+  one run each, and their weather diverging once frost forms, the 8% is not
+  yet separated from noise.
 
 **Step 1 sort (2026-12-02).** The 12 changed files with no CO₂ edits, against
 1.x `cam_land_fv` at `5b64faa`:
