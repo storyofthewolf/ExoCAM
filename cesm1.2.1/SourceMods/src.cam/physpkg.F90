@@ -38,6 +38,7 @@ module physpkg
   use exoplanet_mod,   only: do_exo_rt, do_exo_gw, do_exo_condense_co2
   use exo_condense_mod, only: exo_condense_register, exo_condense_init, exo_condense_tend, &
                               exo_condense_srf_tend, exo_condense_diag_calc, exo_condense_budget, &
+                              exo_condense_probe, exo_condense_probe_report, &
                               exo_condense_check
 
   implicit none
@@ -970,6 +971,7 @@ subroutine phys_run1(phys_state, ztodt, phys_tend, pbuf2d,  cam_in, cam_out)
 
        ! ExoCAM: global CO2 budget line in atm.log (only with do_exo_condense_co2)
        if (do_exo_condense_co2) call exo_condense_budget(phys_state, cam_in, cam_out)
+       if (do_exo_condense_co2) call exo_condense_probe_report(phys_state)   ! DEBUG co2-startup-probe
 
        ! Don't call the rest in CRM mode
        if(single_column.and.scm_crm_mode) return
@@ -1375,6 +1377,8 @@ subroutine tphysac (ztodt,   cam_in,  &
             + (cam_out%precsc(i) + cam_out%precsl(i))*latice*rhoh2o
     end do
 
+    call exo_condense_probe(state, cam_in, cam_out, 8)                  ! DEBUG co2-startup-probe
+
     ! emission of aerosols at surface
     call aerosol_emis_intr (state, cam_in)
 
@@ -1553,6 +1557,7 @@ subroutine tphysac (ztodt,   cam_in,  &
     ! rate). Before TEOUT is saved, so the energy fixer never sees it.
     !===================================================
     if (do_exo_condense_co2) then
+       call exo_condense_probe(state, cam_in, cam_out, 9)               ! DEBUG co2-startup-probe (before srf)
        call exo_condense_check(state, cam_in, cam_out, 'before exo_condense_srf_tend')
        call exo_condense_srf_tend(state, pbuf, cam_in, ptend)
        call physics_update(state, ptend, ztodt, tend)
@@ -1592,7 +1597,9 @@ subroutine tphysac (ztodt,   cam_in,  &
     tmp_q     (:ncol,:pver) = state%q(:ncol,:pver,1)
     tmp_cldliq(:ncol,:pver) = state%q(:ncol,:pver,ixcldliq)
     tmp_cldice(:ncol,:pver) = state%q(:ncol,:pver,ixcldice)
+    call exo_condense_probe(state, cam_in, cam_out, 10)                 ! DEBUG co2-startup-probe
     call physics_dme_adjust(state, tend, qini, ztodt)
+    call exo_condense_probe(state, cam_in, cam_out, 11, wetgas=.true.)  ! DEBUG co2-startup-probe
 !!!   REMOVE THIS CALL, SINCE ONLY Q IS BEING ADJUSTED. WON'T BALANCE ENERGY. TE IS SAVED BEFORE THIS
 !!!   call check_energy_chng(state, tend, "drymass", nstep, ztodt, zero, zero, zero, zero)
 
@@ -1845,6 +1852,8 @@ subroutine tphysbc (ztodt,               &
     call qneg3('TPHYSBCb',lchnk  ,ncol    ,pcols   ,pver    , &
          1, pcnst, qmin  ,state%q )
 #endif
+    call exo_condense_probe(state, cam_in, cam_out, 1)                  ! DEBUG co2-startup-probe
+    call exo_condense_probe(state, cam_in, cam_out, 2, wetgas=.true.)   ! DEBUG co2-startup-probe
 
     ! Validate state coming from the dynamics.
     if (state_debug_checks) &
@@ -1956,6 +1965,7 @@ subroutine tphysbc (ztodt,               &
     call t_stopf('convect_deep_tend')
 
     call physics_update(state, ptend, ztodt, tend)
+    call exo_condense_probe(state, cam_in, cam_out, 3)                  ! DEBUG co2-startup-probe
 
     call pbuf_get_field(pbuf, prec_dp_idx, prec_dp )
     call pbuf_get_field(pbuf, snow_dp_idx, snow_dp )
@@ -1981,6 +1991,7 @@ subroutine tphysbc (ztodt,               &
     call t_stopf ('convect_shallow_tend')
 
     call physics_update(state, ptend, ztodt, tend)
+    call exo_condense_probe(state, cam_in, cam_out, 4)                  ! DEBUG co2-startup-probe
 
     flx_cnd(:ncol) = prec_sh(:ncol) + rliq2(:ncol)
     call check_energy_chng(state, tend, "convect_shallow", nstep, ztodt, zero, flx_cnd, snow_sh, zero)
@@ -2039,6 +2050,7 @@ subroutine tphysbc (ztodt,               &
             cam_in%ts,      cam_in%sst,        zdu)
 
        call physics_update(state, ptend, ztodt, tend)
+       call exo_condense_probe(state, cam_in, cam_out, 5)               ! DEBUG co2-startup-probe
        call check_energy_chng(state, tend, "cldwat_tend", nstep, ztodt, zero, prec_str, snow_str, zero)
 
        call t_stopf('stratiform_tend')
@@ -2155,6 +2167,7 @@ subroutine tphysbc (ztodt,               &
        call t_stopf ('convect_deep_tend2')
 
        call physics_update(state, ptend, ztodt, tend)
+       call exo_condense_probe(state, cam_in, cam_out, 6)               ! DEBUG co2-startup-probe
 
        ! check tracer integrals
        call check_tracers_chng(state, tracerint, "cmfmca", nstep, ztodt,  zero_tracers)
@@ -2178,6 +2191,7 @@ subroutine tphysbc (ztodt,               &
        call t_stopf('exo_condense_tend')
        ! CO2 ice path for ExoRT and the CO2 budget, before radiation
        call exo_condense_diag_calc(state, pbuf, cam_in, cam_out)
+       call exo_condense_probe(state, cam_in, cam_out, 7)               ! DEBUG co2-startup-probe
     endif
 
     !===================================================

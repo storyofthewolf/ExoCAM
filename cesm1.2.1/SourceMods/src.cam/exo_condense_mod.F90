@@ -105,6 +105,25 @@ real(r8) :: exo_condense_rcpl_dt = 0.0_r8 ! 1 / atmosphere coupling interval (1/
 integer, parameter :: ncolflds = 5        ! gas, ice, frost, in transit, total
 real(r8), parameter :: rad2deg = 180._r8/SHR_CONST_PI
 
+!! DEBUG (branch co2-startup-probe, not for merge): the CO2 column total at
+!! points through tphysbc and tphysac, for the first probe_nsteps steps. The
+!! changes between probes, as global means and as the largest single column,
+!! go to the log after each step's tphysbc (exo_condense_probe_report).
+integer, parameter, public :: nprobe = 11
+integer, parameter :: probe_nsteps = 60
+real(r8), parameter :: probe_col_thresh = 1.e-6_r8   ! kg/m2: report a column change above this
+character(len=9), parameter :: probe_name(nprobe) = (/ &
+     'bc_start ', 'bc_wetgas', 'deep     ', 'shallow  ', 'strat    ', 'deep2    ', 'condense ', &
+     'ac_start ', 'ac_srf   ', 'pre_dme  ', 'post_dme ' /)
+character(len=9), parameter :: interval_name(nprobe) = (/ &
+     'wet-dry  ', 'deep     ', 'shallow  ', 'strat    ', 'deep2    ', 'condense ', 'bc_rest  ', &
+     'ac_to_srf', 'srf_dme  ', 'dme      ', 'dyn_cpl  ' /)
+real(r8), allocatable :: probe_col(:,:,:)      ! (pcols, begchunk:endchunk, nprobe), kg/m2
+real(r8), allocatable :: probe_prev7(:,:)      ! probe 7 (after condensation) of the step before
+logical :: probe_have_prev = .false.
+public exo_condense_probe
+public exo_condense_probe_report
+
 
 !=======================================================================
 contains
@@ -169,6 +188,8 @@ subroutine exo_condense_init
          '. Condensation removes air mass as if it were all CO2; the CO2 budget', &
          ' (CO2_COL_*) holds only for a CO2-dominated atmosphere.'
   endif
+
+  call probe_alloc()
 
   ! CO2 ice clouds
   call addfld('CLDICE_CO2',     'kg/kg',   pver, 'A', 'CO2 ice cloud condensate', phys_decomp)
@@ -360,6 +381,129 @@ logical elemental function is_finite(x)
   real(r8), intent(in) :: x
   is_finite = ieee_is_finite(x)
 end function is_finite
+
+
+!=======================================================================
+subroutine probe_alloc()
+! DEBUG (co2-startup-probe)
+  use ppgrid, only: begchunk, endchunk
+  allocate(probe_col(pcols, begchunk:endchunk, nprobe), probe_prev7(pcols, begchunk:endchunk))
+  probe_col(:,:,:) = 0._r8
+  probe_prev7(:,:) = 0._r8
+end subroutine probe_alloc
+
+
+!=======================================================================
+subroutine exo_condense_probe(state, cam_in, cam_out, ip, wetgas)
+!-----------------------------------------------------------------------
+! DEBUG (co2-startup-probe): store each column's CO2 total at probe ip.
+! wetgas: the gas from pdel*(1-Q) instead of pdeldry (the basis the next
+! step's d_p_coupling will use).
+!
+  use camsrfexch,   only: cam_in_t, cam_out_t
+  use time_manager, only: get_nstep
+
+  type(physics_state), intent(in) :: state
+  type(cam_in_t),      intent(in) :: cam_in
+  type(cam_out_t),     intent(in) :: cam_out
+  integer,             intent(in) :: ip
+  logical, optional,   intent(in) :: wetgas
+
+  real(r8) :: col(pcols,ncolflds)
+  integer  :: i, k, ncol, lchnk
+
+  if (.not. do_exo_condense_co2) return
+  if (get_nstep() > probe_nsteps) return
+  ncol  = state%ncol
+  lchnk = state%lchnk
+  call co2_columns(state, cam_in, cam_out, col)
+  if (present(wetgas)) then
+    if (wetgas) then
+      col(:ncol,1) = 0._r8
+      do k = 1, pver
+        do i = 1, ncol
+          col(i,1) = col(i,1) + state%pdel(i,k)*(1._r8 - state%q(i,k,1))*exo_co2mmr/SHR_CONST_G
+        enddo
+      enddo
+      col(:ncol,5) = col(:ncol,1) + col(:ncol,2) + col(:ncol,3) + col(:ncol,4)
+    endif
+  endif
+  probe_col(:,lchnk,ip)     = 0._r8
+  probe_col(:ncol,lchnk,ip) = col(:ncol,5)
+
+end subroutine exo_condense_probe
+
+
+!=======================================================================
+subroutine exo_condense_probe_report(phys_state)
+!-----------------------------------------------------------------------
+! DEBUG (co2-startup-probe): after this step's tphysbc. Intervals 1-6 are
+! this step's tphysbc; 7-10 the previous step (end of its tphysbc to the
+! end of its tphysac, which has not run yet this step); 11 the dynamics and
+! coupling between them (a global quantity: it moves mass between columns).
+! Each interval's global mean change (kg/m2) goes to atm.log; any column
+! whose change in intervals 1-10 exceeds probe_col_thresh is named, by
+! every task (non-master lines go to cesm.log).
+!
+  use ppgrid,       only: begchunk, endchunk
+  use phys_gmean,   only: gmean
+  use time_manager, only: get_nstep
+  use phys_grid,    only: get_rlat_p, get_rlon_p
+
+  type(physics_state), intent(in) :: phys_state(begchunk:endchunk)
+
+  real(r8) :: d(pcols, begchunk:endchunk, nprobe)
+  real(r8) :: gd(nprobe)
+  integer  :: c, i, j, nstep
+
+  if (.not. do_exo_condense_co2) return
+  nstep = get_nstep()
+  if (nstep > probe_nsteps) return
+
+  d(:,:,:) = 0._r8
+  do c = begchunk, endchunk
+    do i = 1, phys_state(c)%ncol
+      d(i,c,1) = probe_col(i,c,2) - probe_col(i,c,1)      ! gas from pdel*(1-Q) vs pdeldry, at the start
+      d(i,c,2) = probe_col(i,c,3) - probe_col(i,c,1)      ! deep convection (pdeldry basis, as all of 3-10)
+      do j = 3, 6
+        d(i,c,j) = probe_col(i,c,j+1) - probe_col(i,c,j)
+      enddo
+      if (probe_have_prev) then
+        d(i,c,7)  = probe_col(i,c,8)  - probe_prev7(i,c)
+        d(i,c,8)  = probe_col(i,c,9)  - probe_col(i,c,8)
+        d(i,c,9)  = probe_col(i,c,10) - probe_col(i,c,9)
+        d(i,c,10) = probe_col(i,c,11) - probe_col(i,c,10)
+        d(i,c,11) = probe_col(i,c,1)  - probe_col(i,c,11)
+      endif
+    enddo
+  enddo
+  call gmean(d, gd, nprobe)
+
+  if (masterproc) then
+    write(iulog,'(a,i6,a)') ' exo_condense CO2 probe nstep ', nstep, ' interval, global-mean change (kg/m2):'
+    do j = 1, nprobe
+      if (j >= 7 .and. .not. probe_have_prev) cycle
+      write(iulog,'(a,i6,1x,a,es24.15)') ' exo_condense CO2 probe ', nstep, interval_name(j), gd(j)
+    enddo
+  endif
+
+  do c = begchunk, endchunk
+    do i = 1, phys_state(c)%ncol
+      do j = 1, 10
+        if (abs(d(i,c,j)) > probe_col_thresh) then
+          write(iulog,'(a,i6,1x,a,2f9.3,es14.5)') ' exo_condense CO2 probe column nstep interval lat lon change ', &
+               nstep, interval_name(j), get_rlat_p(c,i)*rad2deg, get_rlon_p(c,i)*rad2deg, d(i,c,j)
+        endif
+      enddo
+    enddo
+  enddo
+
+  do c = begchunk, endchunk
+    probe_prev7(:,c) = probe_col(:,c,7)
+  enddo
+  probe_have_prev = .true.
+
+end subroutine exo_condense_probe_report
 
 
 !=======================================================================
