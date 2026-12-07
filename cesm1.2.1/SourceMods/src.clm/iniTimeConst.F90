@@ -46,6 +46,7 @@ subroutine iniTimeConst
   use shr_scam_mod    , only : shr_scam_getCloseLatLon
   use ncdio_pio       
   use exoplanet_mod   , only : exo_lnd_albvis_sat, exo_lnd_albifr_sat, exo_lnd_albvis_dry, exo_lnd_albifr_dry
+  use exo_clm_condense, only : exo_clm_condense_init
 
 !
 ! !ARGUMENTS:
@@ -839,6 +840,9 @@ subroutine iniTimeConst
    call SnowOptics_init( )
 
    call SnowAge_init( )
+
+   ! ExoCAM CO2 surface frost: allocate and register history (only with do_exo_condense_co2)
+   call exo_clm_condense_init( )
 
    if (masterproc) write(iulog,*) 'Successfully initialized time invariant variables'
 

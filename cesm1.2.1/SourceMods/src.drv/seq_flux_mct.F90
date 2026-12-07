@@ -3,9 +3,9 @@ module seq_flux_mct
   use shr_kind_mod,      only: r8 => shr_kind_r8, in=>shr_kind_in
   use shr_sys_mod,       only: shr_sys_abort
   use shr_flux_mod,      only: shr_flux_atmocn
-  use shr_orb_mod,       only: shr_orb_params, shr_orb_cosz, shr_orb_decl
+  use shr_orb_mod,       only: shr_orb_params, shr_orb_cosz, shr_orb_decl, shr_orb_exo_day
   use shr_mct_mod
-  use exoplanet_mod,     only: exo_albdir, exo_albdif, exo_ndays
+  use exoplanet_mod,     only: exo_albdir, exo_albdif, exo_ndays, do_exo_condense_co2, exo_co2latsub
 
   use mct_mod
   use seq_flds_mod
@@ -94,6 +94,10 @@ module seq_flux_mct
   integer :: index_xao_So_ssq  
   integer :: index_xao_So_duu10n 
   integer :: index_xao_So_u10
+  ! ExoCAM CO2 condensation (do_exo_condense_co2 only)
+  integer :: index_xao_Faox_co2dep
+  integer :: index_xao_Faox_co2lh
+  integer :: index_a2x_Faxa_co2snow
 
   character(len=16) :: fluxsetting = 'unknown'
   character(len=*),parameter  :: fluxsetting_atmocn = 'atmocn'
@@ -544,7 +548,11 @@ contains
        if (nextsw_cday >= -0.5_r8) then
           calday = nextsw_cday
           calday = calday-1.
-          call shr_orb_decl(calday, eccen, mvelpp,lambm0, obliqr, delta, eccf)
+          ! ExoCAM: shr_orb_decl takes the orbit day (shr_orb_exo_day). year
+          ! is the coupler's current year, so on the one albedo step whose
+          ! nextsw_cday has crossed 31 December the orbit day is a calendar
+          ! year early (no effect when exo_porb = 365).
+          call shr_orb_decl(shr_orb_exo_day(year, calday), eccen, mvelpp,lambm0, obliqr, delta, eccf)
   
           !! WOLF, Adjust zenith angle calculation for different rotation rates
           calday = calday + 365.*year
@@ -657,6 +665,9 @@ contains
     if (trim(fluxsetting) /= trim(fluxsetting_exchange)) then
        call shr_sys_abort(trim(subname)//' ERROR with init')
     endif
+    ! ExoCAM: the open-ocean CO2 return is computed only on the ocean or atm grid
+    if (do_exo_condense_co2) &
+       call shr_sys_abort(trim(subname)//' ERROR: CO2 condensation needs aoflux_grid = ocn or atm')
 
     call seq_cdata_setptrs(cdata_o, infodata=infodata)
     call seq_cdata_setptrs(cdata_a, gsmap=gsmap_a)
@@ -924,6 +935,11 @@ contains
        index_o2x_So_t      = mct_aVect_indexRA(o2x,'So_t')
        index_o2x_So_u      = mct_aVect_indexRA(o2x,'So_u')
        index_o2x_So_v      = mct_aVect_indexRA(o2x,'So_v')
+       if (do_exo_condense_co2) then
+          index_xao_Faox_co2dep = mct_aVect_indexRA(xao,'Faox_co2dep')
+          index_xao_Faox_co2lh  = mct_aVect_indexRA(xao,'Faox_co2lh')
+          index_a2x_Faxa_co2snow = mct_aVect_indexRA(a2x,'Faxa_co2snow')
+       endif
        first_call = .false.
     end if
        
@@ -1003,6 +1019,24 @@ contains
           xao%rAttr(index_xao_So_u10   ,n) = sqrt(duu10n(n))  
        end if
     enddo
+
+    ! ExoCAM CO2 condensation (EXOCAM2_PLAN.md Phase 3b). CO2 snow cannot lie on
+    ! open water: what reaches it sublimates at once. The gas returns to the
+    ! atmosphere (Faox_co2dep < 0, merged into Faxx_co2dep by the open-ocean
+    ! fraction) and the ocean gives up the latent heat (Faox_co2lh < 0, merged
+    ! into the ocean's Foxx_co2lh). Per unit open-ocean area. Over masked cells
+    ! both stay zero, as the stock fluxes do.
+    if (do_exo_condense_co2) then
+       do n = 1,nloc
+          if (mask(n) /= 0) then
+             xao%rAttr(index_xao_Faox_co2dep,n) = -a2x%rAttr(index_a2x_Faxa_co2snow,n)
+             xao%rAttr(index_xao_Faox_co2lh ,n) = -exo_co2latsub*a2x%rAttr(index_a2x_Faxa_co2snow,n)
+          else
+             xao%rAttr(index_xao_Faox_co2dep,n) = 0.0_r8
+             xao%rAttr(index_xao_Faox_co2lh ,n) = 0.0_r8
+          end if
+       enddo
+    end if
 
   end subroutine seq_flux_atmocn_mct
 

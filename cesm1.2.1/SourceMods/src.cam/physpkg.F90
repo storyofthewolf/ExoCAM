@@ -35,7 +35,10 @@ module physpkg
   use cam_logfile,     only: iulog
   use camsrfexch,      only: cam_export
   use phys_control,    only: do_waccm_phys
-  use exoplanet_mod,   only: do_exo_rt, do_exo_gw
+  use exoplanet_mod,   only: do_exo_rt, do_exo_gw, do_exo_condense_co2
+  use exo_condense_mod, only: exo_condense_register, exo_condense_init, exo_condense_tend, &
+                              exo_condense_srf_tend, exo_condense_diag_calc, exo_condense_budget, &
+                              exo_condense_check
 
   implicit none
   private
@@ -264,6 +267,9 @@ subroutine phys_register
 
     ! Register diagnostics PBUF
     call diag_register()
+
+    ! Register CO2 condensation (CLDICE_CO2 only with do_exo_condense_co2)
+    call exo_condense_register()
 
     ! Register age of air tracers
     call aoa_tracers_register()
@@ -820,6 +826,9 @@ subroutine phys_init( phys_state, phys_tend, pbuf2d, cam_out )
     call sslt_rebin_init()
     call tropopause_init()
 
+    ! CO2 condensation (does nothing unless do_exo_condense_co2)
+    call exo_condense_init()
+
     prec_dp_idx  = pbuf_get_index('PREC_DP')
     snow_dp_idx  = pbuf_get_index('SNOW_DP')
     prec_sh_idx  = pbuf_get_index('PREC_SH')
@@ -958,6 +967,9 @@ subroutine phys_run1(phys_state, ztodt, phys_tend, pbuf2d,  cam_in, cam_out)
 
        call t_adj_detailf(-1)
        call t_stopf ('bc_physics')
+
+       ! ExoCAM: global CO2 budget line in atm.log (only with do_exo_condense_co2)
+       if (do_exo_condense_co2) call exo_condense_budget(phys_state, cam_in, cam_out)
 
        ! Don't call the rest in CRM mode
        if(single_column.and.scm_crm_mode) return
@@ -1536,10 +1548,24 @@ subroutine tphysac (ztodt,   cam_in,  &
 
 #endif
 
+    !===================================================
+    ! CO2 exchanged with surface frost (the surface models' merged deposition
+    ! rate). Before TEOUT is saved, so the energy fixer never sees it.
+    !===================================================
+    if (do_exo_condense_co2) then
+       call exo_condense_check(state, cam_in, cam_out, 'before exo_condense_srf_tend')
+       call exo_condense_srf_tend(state, pbuf, cam_in, ptend)
+       call physics_update(state, ptend, ztodt, tend)
+       call exo_condense_check(state, cam_in, cam_out, 'after exo_condense_srf_tend')
+       call check_energy_chng(state, tend, "exo_condense_srf", nstep, ztodt, zero, zero, zero, zero)
+       if (state_debug_checks) &
+            call physics_state_check(state, name="exo_condense_srf")
+    endif
+
 
     !-------------- Energy budget checks vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 
-    call pbuf_set_field(pbuf, teout_idx, state%te_cur, (/1,itim/),(/pcols,1/))       
+    call pbuf_set_field(pbuf, teout_idx, state%te_cur, (/1,itim/),(/pcols,1/))
 
 
     ! store dse after tphysac in buffer
@@ -2138,7 +2164,24 @@ subroutine tphysbc (ztodt,               &
    endif
 
     !===================================================
-    ! Moist physical parameteriztions complete: 
+    ! CO2 condensation in the air: CO2 ice clouds, CO2 snowfall
+    !===================================================
+    if (do_exo_condense_co2) then
+       call t_startf('exo_condense_tend')
+       call exo_condense_check(state, cam_in, cam_out, 'before exo_condense_tend')
+       call exo_condense_tend(state, pbuf, cam_out, ptend)
+       call physics_update(state, ptend, ztodt, tend)
+       call exo_condense_check(state, cam_in, cam_out, 'after exo_condense_tend')
+       call check_energy_chng(state, tend, "exo_condense_tend", nstep, ztodt, zero, zero, zero, zero)
+       if (state_debug_checks) &
+            call physics_state_check(state, name="exo_condense_tend")
+       call t_stopf('exo_condense_tend')
+       ! CO2 ice path for ExoRT and the CO2 budget, before radiation
+       call exo_condense_diag_calc(state, pbuf, cam_in, cam_out)
+    endif
+
+    !===================================================
+    ! Moist physical parameteriztions complete:
     ! send dynamical variables, and derived variables to history file
     !===================================================
 

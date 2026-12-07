@@ -21,6 +21,7 @@ MODULE shr_orb_mod
    public :: shr_orb_cosz
    public :: shr_orb_params
    public :: shr_orb_decl
+   public :: shr_orb_exo_day
    public :: shr_orb_print
 
    real   (SHR_KIND_R8),public,parameter :: SHR_ORB_UNDEF_REAL = 1.e36_SHR_KIND_R8 ! undefined real 
@@ -618,6 +619,48 @@ SUBROUTINE shr_orb_decl(calday ,eccen ,mvelpp ,lambm0 ,obliqr ,delta ,eccf)
    return
  
 END SUBROUTINE shr_orb_decl
+
+!===============================================================================
+
+real(SHR_KIND_R8) FUNCTION shr_orb_exo_day(yr, calday)
+
+!-------------------------------------------------------------------------------
+!
+! ExoCAM: the day of the orbit, for shr_orb_decl, from the model date.
+!
+! The model calendar has 365 days and shr_orb_decl spreads one orbit over
+! exo_porb days. Passing it the calendar day restarts the orbit every
+! calendar year, so with exo_porb /= 365 the season jumps back each 1 January.
+! This counts days continuously from 0Z on 1 January of model year 1 (orbit
+! day 1.0, as calday) and wraps them by exo_porb. In model year 1 it returns
+! calday (for calday < exo_porb + 1), and for exo_porb = 365 it returns calday
+! exactly in every year. Assumes the 365-day (no-leap) calendar.
+!
+! yr is the model year that calday falls in: a caller passing a future day
+! (nextsw_cday) across 31 December passes the next year.
+!
+!-------------------------------------------------------------------------------
+
+   integer(SHR_KIND_IN), intent(in) :: yr      ! model year of calday
+   real   (SHR_KIND_R8), intent(in) :: calday  ! calendar day, 1.0 = 0Z 1 Jan, incl. fraction
+
+   real   (SHR_KIND_R8) :: whole   ! whole days since 0Z 1 Jan of yr
+   real   (SHR_KIND_R8) :: frac    ! fraction of the current day
+   real   (SHR_KIND_R8) :: elapsed ! whole days since 0Z 1 Jan of year 1
+
+   if (exo_porb == 365.0_SHR_KIND_R8) then
+      shr_orb_exo_day = calday
+      return
+   end if
+
+   ! Wrap the whole days first, in integer-valued reals (exact), then add the
+   ! fraction and wrap again for a non-integer exo_porb (exact no-op otherwise).
+   whole   = real(floor(calday - 1.0_SHR_KIND_R8), SHR_KIND_R8)
+   frac    = (calday - 1.0_SHR_KIND_R8) - whole
+   elapsed = 365.0_SHR_KIND_R8*real(yr - 1, SHR_KIND_R8) + whole
+   shr_orb_exo_day = modulo(modulo(elapsed, exo_porb) + frac, exo_porb) + 1.0_SHR_KIND_R8
+
+END FUNCTION shr_orb_exo_day
 
 !===============================================================================
 

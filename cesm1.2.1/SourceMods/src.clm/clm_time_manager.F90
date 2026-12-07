@@ -36,6 +36,7 @@ module clm_time_manager
       get_prev_time,            &! return components of elapsed time since reference date at beg of current timestep
       get_curr_calday,          &! return calendar day at end of current timestep
       get_curr_calday_rotation, &! return calendar day at end of current timestep, with scaling to alter day length
+      get_curr_orbit_day,       &! return orbit day at end of current timestep (ExoCAM, exo_porb)
       get_calday,               &! return calendar day from input date
       get_calendar,             &! return calendar
       get_days_per_year,        &! return the days per year for current year
@@ -1696,6 +1697,34 @@ subroutine get_curr_calday_rotation(frac_day, day_in_year, offset)
    !write(*,*) "day_earth, frac_day", day_earth, frac_day
 
 end subroutine get_curr_calday_rotation
+
+!=========================================================================================
+
+function get_curr_orbit_day(offset)
+
+  ! ExoCAM: day of the orbit at the end of the current timestep, for
+  ! shr_orb_decl. It runs on across calendar years, wrapping every exo_porb
+  ! days (shr_orb_exo_day). Equal to get_curr_calday in model year 1 and,
+  ! exactly, whenever exo_porb = 365.
+
+  use shr_orb_mod, only: shr_orb_exo_day
+
+  integer, optional, intent(in) :: offset  ! Offset from current time in seconds.
+                                           ! Positive for future times, negative
+                                           ! for previous times.
+  real(r8) :: get_curr_orbit_day
+
+  integer :: yr, mon, day, tod
+
+  if (present(offset)) then
+     call get_curr_date(yr, mon, day, tod, offset)
+     get_curr_orbit_day = shr_orb_exo_day(yr, get_curr_calday(offset))
+  else
+     call get_curr_date(yr, mon, day, tod)
+     get_curr_orbit_day = shr_orb_exo_day(yr, get_curr_calday())
+  endif
+
+end function get_curr_orbit_day
 
 
 end module clm_time_manager

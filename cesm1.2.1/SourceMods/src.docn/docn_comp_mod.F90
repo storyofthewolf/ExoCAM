@@ -13,7 +13,7 @@ module docn_comp_mod
                                shr_file_setlogunit, shr_file_setloglevel, shr_file_setio, &
                                shr_file_freeunit
   use shr_mpi_mod      , only: shr_mpi_bcast
-  use exoplanet_mod    , only: t_int
+  use exoplanet_mod    , only: t_int, do_exo_condense_co2
   use mct_mod
   use esmf
   use perf_mod
@@ -79,6 +79,7 @@ module docn_comp_mod
   integer(IN)   :: kt,ks,ku,kv,kdhdx,kdhdy,kq  ! field indices
   integer(IN)   :: kswnet,klwup,klwdn,ksen,klat,kmelth,ksnow,kioff
   integer(IN)   :: kh,kqbot
+  integer(IN)   :: kco2lh = 0   ! ExoCAM CO2 condensation: heat to sublimate CO2 snow (Foxx_co2lh)
 
   type(shr_strdata_type) :: SDOCN
   type(mct_rearr) :: rearr
@@ -403,6 +404,7 @@ subroutine docn_comp_init( EClock, cdata, x2o, o2x, NLFilename )
     kmelth = mct_aVect_indexRA(x2o,'Fioi_melth')
     ksnow  = mct_aVect_indexRA(x2o,'Faxa_snow')
     kioff  = mct_aVect_indexRA(x2o,'Forr_ioff')
+    if (do_exo_condense_co2) kco2lh = mct_aVect_indexRA(x2o,'Foxx_co2lh')
 
     call mct_aVect_init(avstrm, rList=flds_strm, lsize=lsize)
     call mct_aVect_zero(avstrm)
@@ -656,6 +658,11 @@ subroutine docn_comp_run( EClock, cdata,  x2o, o2x)
                 - (x2o%rAttr(ksnow,n)+x2o%rAttr(kioff,n))*latice & ! latent by prec and roff
                 + shr_const_stebol*t_int**4 ) * &  !extra internal heat flux
                 dt/(cpsw*rhosw*hn)
+            !--- ExoCAM CO2 condensation: the open ocean sublimates the CO2 snow
+            !--- that reaches it (seq_flux_mct); a separate term, so a case
+            !--- without condensation is bit for bit
+            if (kco2lh > 0) o2x%rAttr(kt,n) = o2x%rAttr(kt,n) + &
+                x2o%rAttr(kco2lh,n)*dt/(cpsw*rhosw*hn)
              !--- compute ice formed or melt potential ---
             o2x%rAttr(kq,n) = (TkFrzSw - o2x%rAttr(kt,n))*(cpsw*rhosw*hn)/dt  ! ice formed q>0
             o2x%rAttr(kt,n) = max(TkFrzSw,o2x%rAttr(kt,n))                    ! reset temp

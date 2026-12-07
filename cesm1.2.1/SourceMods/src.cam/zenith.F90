@@ -76,7 +76,9 @@ subroutine zenith_rotation(frac_day,  calday  ,clat    , clon   ,coszrs  ,ncol  
 !
    integer, intent(in) :: ncol                 ! number of positions
    real(r8), intent(in) :: frac_day
-   real(r8), intent(in) :: calday              ! Calendar day, including fraction
+   real(r8), intent(in) :: calday              ! Orbit day, including fraction: pass
+                                               ! get_curr_orbit_day(), not the calendar
+                                               ! day (shr_orb_exo_day)
    real(r8), intent(in) :: clat(ncol)          ! Current centered latitude (radians)
    real(r8), intent(in) :: clon(ncol)          ! Centered longitude (radians)
 !

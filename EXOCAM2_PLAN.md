@@ -565,7 +565,305 @@ type and redo each surface's energy balance.
 4. A short Mars case, set up by hand in the Discover sandbox: read the budget
    table. Then the Olympus Mons check (fork open item 2) and C3 (the
    unconditional `t_grnd = tcond` clamp).
-5. Then docn and cice adapters, for aqua and mixed.
+5. Then docn and cice adapters, for aqua and mixed. **Written 2026-12-05**
+   (owner's choices; compile-checked, not yet built; see below).
+**Frost surface properties, written 2026-12-03 (group (a); compile-checked,
+not yet run).** In `exo_clm_condense`: cover fraction f = d/(d + 10·`zlnd`)
+(d the frost depth; CLM 4.0's old snow-cover form, half cover at 10 cm,
+`zlnd` CLM's bare-soil roughness, not the Mars dataset's); over f the ground
+takes the frost albedo (`exo_co2_alvis/alnir`; layer absorption factors
+rescaled by the absorbed-fraction ratio so CLM's solar check holds) and
+emissivity (`exo_co2_emis`); the frost's heat capacity joins the top layer
+(in `SoilThermProp` and in the adapter's enthalpy buffer alike); deeper than
+`exo_co2ice_thick` the top layer conducts like CO₂ ice (k = TI²/(ρc)). Hooks:
+`SurfaceAlbedoMod`, `Biogeophysics1Mod`, and a stock copy of
+`SoilTemperatureMod` (two calls in `SoilThermProp`). History `FCO2`. Not
+ported, by the scope decision: soil thermal inertia from the dataset, the
+north/south cap albedos, the dataset roughness.
+
+6. CO₂ ice cloud radiative effect (owner, 2026-12-03): part of basic
+   validation, details for a later session. All tests so far ran ExoRT
+   without `-DEXORT_CO2CLD` (clouds radiatively inert). Pair a condensing
+   case with and without it and check the clouds do approximately the right
+   thing (sign and size of the SW and LW forcing) against Forget et al.
+   (2013), whose method ours nearly duplicates. Kitzmann (2016/2017) is a
+   caveat, not a target: its result depends on multi-stream, multiple-
+   scattering RT, which ExoRT and the Forget model (two-stream) are not.
+   casemgr needs to pass `-cppdefs '-DEXORT_CO2CLD'` for such a case.
+
+**Sea ice and open ocean (step 5), written 2026-12-05 (owner's choices).**
+CO₂ frost never lies on open water (owner: too warm), but it can on sea ice
+over a cold planet.
+- **Open ocean: the ocean pays.** CO₂ snow that reaches open water sublimates
+  at once. The coupler computes this with the other atmosphere–ocean fluxes
+  (`seq_flux_atmocn_mct`): `Faox_co2dep = −Faxa_co2snow` returns the gas,
+  merged into `Faxx_co2dep` by the open-ocean fraction, and
+  `Faox_co2lh = −L·snow` goes to the ocean as `Foxx_co2lh`, one separate term
+  in docn's slab-ocean budget. The warm air over open water already
+  sublimates most falling CO₂ ice, so this mostly catches ice edges.
+  `aoflux_grid = exch` is refused with the flag on.
+- **Sea ice: one reservoir per cell.** `src.cice/exo_cice_condense.F90` (an
+  adapter around `shr_condense_co2_frost`, like CLM's) holds the frost in kg
+  per m² of cell, the same per unit ice area on every thickness category.
+  - Ice-area changes (growth, melt, the ITD) need no bookkeeping: the frost
+    spreads over new ice and gathers onto what remains.
+  - Exports `Faii_co2dep` and `Si_co2frost` are per unit ice area (divided by
+    `ailohi`), so the coupler's ice-fraction merge returns the cell's own
+    values.
+  - The update runs once per ice step, after `step_therm2` and before
+    `coupling_prep`, on the ice area the coupler will see. CICE takes one step
+    per coupling interval.
+  - Each category's top layer (snow deeper than `hs_min`, else the top ice
+    layer) is the enthalpy buffer, as on land:
+    - its heat capacity, with the brine term, sets the residual;
+    - the layer's enthalpy gains L·dmass exactly;
+    - its new temperature becomes the category's `Tsfc`.
+  - Stock copy `ice_restart.F90` carries `co2frost`; a restart without it
+    starts bare. Hooks are in `ice_comp_mct` (import, step, export).
+  - Needs `heat_capacity` and netCDF restarts (refused otherwise).
+  - Limit: frost on a cell whose ice vanishes entirely in one step cannot be
+    exported (ice fraction 0). It is held until ice returns and logged; it
+    needs ice below the CO₂ frost point to melt away in one step.
+  - The frost's heat capacity and its albedo and emissivity are not applied on
+    ice yet: mass first, as on land.
+- **Checks.** A stub-driven run of the CICE update closes mass and energy to
+  1.8e-16 and 4.2e-16 relative through deposition, snowfall and a forced warm
+  spell. After a warm spell the shared reservoir keeps moving frost onto the
+  warm categories, so the last of it decays geometrically (to 1e-45 kg/m²)
+  rather than ending at exactly zero.
+- **Test case** (owner): a Mars-orbit aquaplanet at 2 bar (`cam_aqua_fv` with
+  the Mars land case's planet values, a shallow slab, from an aqua IC rescaled
+  to 2 bar). Then flag-off BFB again for aqua, land and mixed, and the land
+  Mars case unchanged with the flag on.
+- **Coupling cadence:** a surface that exchanges CO₂ (land, ice) must couple
+  as often as the atmosphere, since CAM applies each import once per its own
+  interval. The open-ocean return is computed by the coupler at every
+  atmosphere coupling, whatever the ocean's cadence.
+
+**Step 1 sort (2026-12-02).** The 12 changed files with no CO₂ edits, against
+1.x `cam_land_fv` at `5b64faa`:
+
+| File | Verdict |
+|---|---|
+| `cd_core`, `dyn_comp` | comment-only (commented `D1E5` lines): drop |
+| `dryairm` | `use` name case only: drop |
+| `convect_shallow`, `zm_conv_intr` | stale: hard-coded 5 Pa, before `exo_convect_plim` existed: drop |
+| `physconst` | stale: lacks O₂/C₂H₆; its CO₂ hits are only log lines: drop |
+| `CanopyFluxesMod`, `UrbanMod` | stale `0.61` where 1.x has `zvir` (drop), plus Mars: the extra `temp11m` argument for the fork's `FrictionVelocityMod`, which feeds a 1-m reference temperature `t_ref1m` in `BareGroundFluxesMod` (a Mars lander-height diagnostic) |
+| `stepon` | CO₂ plumbing: passes `cam_in` to `p_d_coupling` (port); the rest is a debug print |
+| `time_manager`, `clm_time_manager`, `zenith`, `seq_flux_mct` | orbit: a `frac_year` from `exo_porb` driving `shr_orb_decl` (general, not Mars: see the correction below) |
+
+The orbit files go with the fork's `shr_orb_mod`, which replaces CESM's
+series solution with an exact Kepler solve for the solar longitude
+(`shr_orb_findLs`), driven by Mars constants hard-coded in `shr_const_mod`
+(`SHR_CONST_SECDAYD = 88800`, `TPERI`, `LONVE`, `CDVE`), and lowers
+`SHR_ORB_ECCEN_MAX` back to 0.1. The exact Kepler solve is orbit work (Open
+decisions: simplify the orbital settings), not CO₂ condensation. For Mars
+(e = 0.093) CESM's series is accurate to about 10⁻³ rad in true anomaly.
+
+**Correction (2026-12-03): the `frac_year` path is not superseded; it fixes a
+general orbit bug.** `refactor` (and 1.x) set `dayspy = exo_porb` in
+`shr_orb_decl`, but pass it the day of the 365-day model calendar
+(`get_curr_calday`), which resets every model year. Seasons therefore advance
+at 2π/`exo_porb` per day for 365 days and then jump back. Any planet with
+seasons (nonzero obliquity or eccentricity) and `exo_porb` ≠ 365 days is
+affected after its first calendar year: for Mars (687 days) the season snaps
+back at about Ls 190°. Synchronous or seasonless cases are unaffected. The
+fork's fix (orbit day from elapsed time modulo `exo_porb`, in
+`time_manager`, `clm_time_manager`, `zenith`, `seq_flux_mct`) is general,
+not Mars tuning; it belongs with the orbital-settings work, and a full Mars
+year (the seasonal pressure cycle) needs it. Runs shorter than 365 days are
+unaffected.
+
+**Orbit year-length fix (implemented 2026-12-03, `co2-condense` and ExoRT
+`co2-condense`).** One shared function, `shr_orb_exo_day(yr, calday)` in
+`src.share/shr_orb_mod.F90`, turns a model date into the orbit day that
+`shr_orb_decl` takes: days counted from 0Z 1 January of year 1, wrapped by
+`exo_porb`. It returns `calday` exactly when `exo_porb` = 365 (so Earth-year
+cases are bit-for-bit), and in model year 1 (so runs shorter than 365 days
+are too). The fork fixed CAM and CLM only, and did not wrap the fraction of a
+day for a non-integer `exo_porb`; here every caller of `shr_orb_decl` uses it:
+
+| Component | Where | Year passed |
+|---|---|---|
+| CAM radiation | ExoRT `exo_radiation_cam_intr` (zenith and `eccf`) via `get_curr_orbit_day()` in `time_manager` | current |
+| CLM | `lnd_comp_mct` (`declin`, `declinp1`); `clm_initializeMod` (start-up albedos, new stock copy) via `get_curr_orbit_day()` in `clm_time_manager` | current; `nextsw_cday` past 31 December gets the next year |
+| CICE | `ice_orbital` | `nyr - 1`, next year past 31 December |
+| Coupler ocean albedo | `seq_flux_mct` | the coupler's current year (see below) |
+
+Limits and side fixes:
+- The coupler's `nextsw_cday` on the one albedo step that crosses 31 December
+  is converted with the old year (orbit day a calendar year early, for one
+  step; no effect when `exo_porb` = 365). `seq_flux_ocnalb_mct` has no current
+  day to detect the wrap.
+- `ccsm_comp_mod` passed `seq_flux_ocnalb_mct` an unset `year` on its
+  initialization call (it is set there only for `orb_mode = variable_year`);
+  it is now read from the clock first.
+- The coupler keeps its existing one-day shift (`calday = nextsw_cday - 1`
+  before `shr_orb_decl`), which is unrelated to the year length.
+- The 365-day (no-leap) calendar is assumed, as everywhere in ExoCAM.
+- ExoRT's change needs this ExoCAM (it calls `get_curr_orbit_day`), so the two
+  `co2-condense` branches merge together. An older ExoCAM fails to compile
+  against it rather than running wrong.
+- Unit test: `cesm1.2.1/tests/shr_orb_exo_day/run.sh` (`exo_porb` = 365, 687,
+  10.5, 1000: exactness, range, continuity across 1 January, one wrap per
+  orbit).
+- Installed counts now aqua 52, land 65, mixed 71 files (`SoilTemperatureMod`
+  for the frost properties, then `clm_initializeMod` here): a clean build.
+
+**Mars topography longitude (2026-12-03).** `initial_files/mars/atm/
+mars_topo_modern_4x5.nc` (on `co2_claude_diag`) has its data 180° off in
+longitude: Olympus Mons at 45°E under a 0–355° coordinate. The present-day
+ICs match it only after a 36-cell roll (corr(ln PS, PHIS) −0.59 unrolled,
+−0.985 rolled); CAM reads `bnd_topo` by index, so a present-day case with the
+original file starts with every mountain half a planet from where its
+pressures expect it. The rolled copy is `mars_topo_modern_4x5_lonfix.nc` (hub
+`dev/co2-condense/data/inputs/`). `mars_topo_tpw_4x5.nc` also correlates best
+rolled (−0.71 at 38 cells vs −0.38), but the paleo restarts were spun up with
+it as is, so they agree with themselves.
+
+The fork's `shr_const_mod` also carries three groups that are not in 1.x:
+CO₂ ice and frost properties (`exo_densityco2fr`, `exo_co2latsub`, the CO₂
+snow albedos and emissivity, `exo_cpco2ice`, ...), needed by CO₂ condensation
+on any planet; Mars soil properties (`exo_soil*`, `exo_thinfac`); and Mars air
+properties (`SHR_CONST_DVISC`, `SHR_CONST_CBL`, `exo_tkair`).
+
+Port rule that follows: start from the `refactor` version of each file and
+apply only the fork's CO₂ hunks, never the fork's file whole; it predates 1.x
+fixes.
+
+**Scope decided (author, 2026-12-02): only CO₂ condensation comes along.** The
+port carries the condensation physics, the CO₂ ice and frost properties (as
+`exoplanet_mod` parameters) and the coupling plumbing, nothing Mars-specific.
+ExoCAM's aim is generality, not Mars: Mars characteristics (orbit solver, soil,
+air properties, the 1-m diagnostic) should become definable later through the
+ordinary configuration (`exoplanet_mod.F90`, namelists). The Mars test case is
+a `cam_land_fv` case with Mars values, not a config of its own. Fork-era Mars
+initial conditions and restarts are in
+`/gpfsm/dnb07/projects/p54/users/etwolf/exocam-archive`: cases named `nocond`
+ran without condensation, the others with it.
+
+Inputs found (2026-12-02): the archive holds `modern_mars` (record only) and the
+paleo-Mars `mars_*barCO2_dry_tpw[_nocond]` set; e.g. `mars_2barCO2_dry_tpw_nocond`
+and `mars_2barCO2_dry_tpw` each have a year-31 restart set (`cam.i`, `cam.r`,
+`clm2.r`, `cpl.r`). Their `case.yaml` gives the Mars values (`cam_land_fv`,
+L40, `exo_ndays = 1.02778`, `exo_sday = 88642.663`, `exo_porb = 687`,
+`exo_surface_gravity = 3.711`, `exo_planet_radius = 3389920`, obliquity 25°;
+2 bar CO₂, `exo_scon = 441.1`). Of the fork's input files,
+`initial_files/mars/atm/` on Discover keeps only
+`paleo_mars_10.0bar_dry.cam.i` and `present_day_mars.cam.i.L30`. The full
+set is **in git on `co2_claude_diag`**, `cesm1.2.1/initial_files/mars/{atm,lnd}/`
+(43 files, about 600 MB): the CLM surface datasets (incl.
+`surfdata_4x5_mars_noglacier_sc21_r0.01_ti250.nc`), the topographies (incl.
+`mars_topo_tpw_4x5.nc`), the paleo dry ICs 0.1–8 bar and CLM restarts. The
+fork's namelists name `/gpfsm/dnb53` and `/discover/nobackup` copies that no
+longer exist; take the files from that branch.
+
+**Port inventory (2026-12-02).** The 27 fork-new files were diffed against
+stock CESM 1.2.1. What the port touches, by component:
+- **share:** `shr_condense_mod` (grows into the frost module), `shr_const_mod`
+  and `exoplanet_mod` (the CO₂ ice and frost properties only).
+- **cam:** `exo_condense_mod` (new), `physpkg`, `dp_coupling`, `stepon`
+  (passes `cam_in`), `atm_comp_mct`, `camsrfexch`, `cam_cpl_indices`,
+  `cam_diagnostics` (53 diff lines vs stock), `physics_types` (21), `inidat`
+  (6), `chem_surfvals` (5), `cam_comp` (2), `pkg_cld_sediment` (2).
+  `comsrf` and `restart_physics` are identical to stock: not ported.
+- **clm:** `exo_clm_condense` (becomes the adapter), `clm_driver`,
+  `clm_atmlnd`, `clm_cpl_indices`, `lnd_comp_mct` (70), `clmtype` (11),
+  `clmtypeInitMod`, `histFldsMod` (31), `BiogeophysRestMod` (31),
+  `BalanceCheckMod` (69), `filterMod` (23), `SoilTemperatureMod` (199), the
+  CO₂ hunks of `BareGroundFluxesMod`, `Biogeophysics1Mod`/`2Mod`,
+  `BiogeophysicsLakeMod`, `SurfaceAlbedoMod`, `initSurfAlbMod`,
+  `iniTimeConst`, `mkarbinitMod`, `clm_varcon`; `QSatMod` (44) to check.
+  `clm_varctl` is identical to stock. `FrictionVelocityMod` is Mars
+  (`t_ref1m`): not ported.
+- **drv:** `seq_flds_mod` (field registration). `seq_flux_mct` is orbit: not
+  ported.
+
+**`clmtypeInitMod` warning.** The fork's copy differs from stock by 2,575 lines
+because it initializes every CLM variable to zero instead of NaN ("Why the F
+would you initialize them NaN?"); only 43 lines are CO₂. Stock CLM uses NaN so
+that a variable used before it is set fails loudly. Zeroing hides such bugs;
+the 1.x `cam_land_fv` crash (Phase 1, "a NaN converted to an array index")
+may be one of them. Port only the CO₂ initializations, keep stock NaN.
+
+**Port, written 2026-12-02 (steps 1 and part of 2; compile-checked locally,
+not yet built on Discover).** What the code does, and where it departs from
+the inventory above:
+- **Atmosphere** (`src.cam/exo_condense_mod.F90`): the fork's physics with
+  A4 and B1–B4 kept. Every change of air mass goes through one routine,
+  `exo_condense_mass_change`, which keeps each constituent's mass (wet ones by
+  `pdel`, dry ones by `pdeldry`), updates the dry-pressure fields, and rescales
+  `QINI`/`CLDLIQINI`/`CLDICEINI` so `physics_dme_adjust` measures the real
+  water change (leak 2). Snowfall leaves as a rate, `cam_out%co2snow`.
+- **Surface exchange moved into physics.** The fork applied the land's mass
+  change in `dp_coupling` (both MPI branches, A3). That sits inside the window
+  the global energy fixer measures (TEOUT at the end of `tphysac` to TEINP at
+  the next `tphysbc`), so the fixer would read the gas's energy as dynamics
+  error and put it back as heat. `exo_condense_srf_tend` now applies the merged
+  deposition rate in `tphysac` before TEOUT, through the same mass routine.
+  Consequence: `dp_coupling`, `stepon` and `cam_comp` are not ported.
+- **Not needed after all:** `inidat` (stock starts a constituent missing from
+  the IC at zero), `chem_surfvals` (stale), `physics_types` (inf→0 kludges),
+  `cam_diagnostics` (the history fields live in `exo_condense_mod`), and the
+  fork's `co2_lhflx` coupler field (CAM only wrote it to history; the latent
+  heat now stays in the surface's energy balance).
+- **Coupler:** three fields, registered only with `do_exo_condense_co2`, so
+  other cases keep stock field lists, restarts and history: `Faxa_co2snow`
+  (atm → surfaces), `Fall_co2dep` → `Faxx_co2dep` and `Sl_co2frost` →
+  `Sx_co2frost` (surfaces → atm). The coupler matches fields by suffix and
+  weights `F??x_`/`Sx_` by surface fraction, so ice and ocean later add
+  `Faii_`/`Si_` versions with no merge code. **`seq_flds_mod` must be in
+  `src.share`:** CESM builds `drv/shr` into csm_share from
+  `SourceMods/src.share`; the fork's `src.drv` copy was never compiled.
+- **Land** (`src.clm/exo_clm_condense.F90`): the reservoir, its history and its
+  coupler fields live in the module itself, not in `clmtype`, so neither
+  `clmtype` nor `clmtypeInitMod` (nor `clm_atmlnd`) is copied. Hooks:
+  `iniTimeConst` (allocate, history), `clm_driver` (after the soil temperature
+  solve), `restFileMod` (restart; a restart without `CO2FROST` starts bare),
+  `lnd_comp_mct` and `clm_cpl_indices` (coupling). The frost is an enthalpy
+  buffer on the top soil/snow layer: after CLM's temperature solve,
+  E = cv1·(tcond − T1) goes to `shr_condense_co2_frost` as the residual and
+  the layer ends at T1 = tcond − (E − L·dmass)/cv1. Mass and energy both close;
+  no separate flux estimate, so the fork's pft overwrite (C2) is gone. Frost
+  point from the CO₂ partial pressure. Lakes and urban columns get no frost.
+- **Shared tree additions:** stock copies `camsrfexch`, `cam_cpl_indices`,
+  `pkg_cld_sediment` (`getflx` made public), `seq_flds_mod`, `lnd_comp_mct`,
+  `clm_cpl_indices`, `restFileMod`, each with only the lines above. Installed
+  counts: aqua 52, land 63, mixed 69 files. New files mean a clean build.
+- **Local checks:** `exo_condense_mod` and `exo_clm_condense` compile with
+  gfortran `-Wall` against stub modules (scratch, not committed); the frost
+  routine's test passes.
+
+**Budget check, instead of a coupler-table row (2026-12-02).** The coupler's
+budget arrays (`budg_dataG`, `budg_ns`) are written to `cpl.r`, so adding a CO₂
+row would change `cpl.r`'s variables even with the flag off. The check is in
+CAM instead, and is stricter: `exo_condense_budget` (called after the
+`tphysbc` chunk loop) writes the global means of gas, airborne ice, surface
+frost and snowfall in transit, their total, and the total's drift since the
+first step, to `atm.log` every step. The total should stay constant to
+round-off. `CO2_COL_XFR` (snowfall in transit) joins `CO2_COL_TOT` on the
+history file. A flux table in the coupler can come later, as its own module.
+
+**Still to do in steps 1–2:**
+- the Discover build: flag off BFB against Phase 1 (aqua, land, mixed); flag
+  on, a Mars `cam_land_fv` case from the `mars_2barCO2_dry_tpw_nocond` year-31
+  restart.
+
+**Decided (author, 2026-12-02): validate mass conservation first, then add
+the frost surface properties (a) to core v2.** Anything that is core physics
+and generalizes comes in; anything that nudges the model toward Mars stays
+out, explicitly including soil thermal inertia read from the surface dataset
+and the empirical north/south polar-cap albedos. Group (b) is excluded.
+Ported so far: the frost mass and enthalpy path only. Not ported, two groups:
+(a) frost surface properties, generic to CO₂ frost on any planet: frost cover
+fraction `frac_co2`, frost albedo (`exo_co2_alvis/alnir`) and emissivity
+(`exo_co2_emis`), insulation of the soil below deep frost
+(`exo_co2ice_thick`, `exo_co2ice_ti`); (b) Mars land physics: the
+free-convection ice sublimation in `BareGroundFluxesMod`, roughness and soil
+thermal inertia read from the surface dataset, the changed snow fraction,
+`t_ref1m`, the north/south cap albedos. (a) matters for climate but not for the
+mass budget; (b) is Mars-specific by the scope decision.
 
 ## Phase 4 — Release (same day for both repos)
 

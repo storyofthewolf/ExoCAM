@@ -24,6 +24,7 @@ module atm_comp_mct
   use cam_control_mod  , only: nsrest, adiabatic, ideal_phys, aqua_planet, eccen, obliqr, lambm0, mvelpp
   use radiation        , only: radiation_get, radiation_do, radiation_nextsw_cday
   use exo_radiation_cam_intr, only: exo_radiation_nextsw_cday
+  use exo_condense_mod, only: exo_condense_import, exo_condense_dep_applied, exo_condense_rcpl_dt
   use phys_grid        , only: get_ncols_p, get_gcol_all_p, & 
                                ngcols, get_gcol_p, get_rlat_all_p, &
 	                       get_rlon_all_p, get_area_all_p
@@ -362,11 +363,13 @@ CONTAINS
        call seq_timemgr_EClockGetData(EClock,curr_ymd=CurrentYMD, StepNo=StepNo, dtime=DTime_Sync )
        if (StepNo == 0) then
           call atm_import_mct( x2a_a, cam_in )
+          call exo_condense_import( cam_in, cam_out, real(DTime_Sync, r8) )
           call cam_run1 ( cam_in, cam_out ) 
           call atm_export_mct( cam_out, a2x_a )
        else
           call atm_read_srfrest_mct( EClock, cdata_a, x2a_a, a2x_a )
           call atm_import_mct( x2a_a, cam_in )
+          call exo_condense_import( cam_in, cam_out, real(DTime_Sync, r8) )
           call cam_run1 ( cam_in, cam_out ) 
        end if
 
@@ -497,6 +500,10 @@ CONTAINS
 
     call t_startf ('CAM_import')
     call atm_import_mct( x2a_a, cam_in )
+    ! ExoCAM CO2: this interval's deposition is applied once, and the snowfall
+    ! sent at its end is counted from here (exo_condense_mod)
+    call seq_timemgr_EClockGetData(EClock, dtime=atm_cpl_dt)
+    call exo_condense_import( cam_in, cam_out, real(atm_cpl_dt, r8) )
     call t_stopf  ('CAM_import')
     
     ! Cycle over all time steps in the atm coupling interval
@@ -538,6 +545,7 @@ CONTAINS
        
        call t_startf ('CAM_run2')
        call cam_run2( cam_out, cam_in )
+       call exo_condense_dep_applied( cam_in )
        call t_stopf  ('CAM_run2')
 
        call t_startf ('CAM_run3')
@@ -794,6 +802,11 @@ CONTAINS
                cam_in(c)%fv(i)   =  x2a_a%rAttr(index_x2a_Sl_fv   , ig)
           if ( associated(cam_in(c)%soilw) ) &
                cam_in(c)%soilw(i) =  x2a_a%rAttr(index_x2a_Sl_soilw, ig)
+          ! ExoCAM CO2 condensation (fields present only with do_exo_condense_co2)
+          if (index_x2a_Faxx_co2dep /= 0) &
+               cam_in(c)%co2dep(i)   =  x2a_a%rAttr(index_x2a_Faxx_co2dep, ig)
+          if (index_x2a_Sx_co2frost /= 0) &
+               cam_in(c)%co2frost(i) =  x2a_a%rAttr(index_x2a_Sx_co2frost, ig)
           dust_ndx = dust_idx1()
           ! check that dust constituents are actually in the simulation
           if (dust_ndx>0) then
@@ -990,6 +1003,10 @@ CONTAINS
           end if
           if (index_a2x_Sa_co2diag /= 0) then
              a2x_a%rAttr(index_a2x_Sa_co2diag,ig) = cam_out(c)%co2diag(i) ! atm diagnostic co2
+          end if
+          if (index_a2x_Faxa_co2snow /= 0) then
+             ! ExoCAM: CO2 snowfall (kg/m2/s), all of it since the last import over the coupling interval
+             a2x_a%rAttr(index_a2x_Faxa_co2snow,ig) = cam_out(c)%co2snow_mass(i)*exo_condense_rcpl_dt
           end if
 
           ig=ig+1
