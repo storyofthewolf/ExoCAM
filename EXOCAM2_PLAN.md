@@ -498,8 +498,11 @@ radiation calls ExoCAM's `get_curr_orbit_day`). At the merge:
   the mixed config with the flag on;
 - known limits: frost surface properties (albedo, emissivity, heat capacity)
   on land only, not on sea ice; a one-off CO₂ gain of about 4e-9 relative in
-  the first steps of a moist warm start, cause open; casemgr cannot yet pass
-  `-DEXORT_CO2CLD`, which a condensing case wants on (added by hand);
+  the first steps of a moist warm start, cause open;
+- casemgr `v2` builds a condensing `src.cam.exort` case with
+  `-cppdefs -DEXORT_CO2CLD` unless the matrix says `co2_cloud_rt: false`
+  (CAM's configure takes one CPP macro this way, so a second one cannot be
+  added alongside);
 - open, not CO₂: present-day Mars (about 7 mbar) fails at step 1 with
   condensation off, in the dycore at a pole column (as `dev/dry-start`).
 
@@ -604,7 +607,8 @@ north/south cap albedos, the dataset roughness.
    (2013), whose method ours nearly duplicates. Kitzmann (2016/2017) is a
    caveat, not a target: its result depends on multi-stream, multiple-
    scattering RT, which ExoRT and the Forget model (two-stream) are not.
-   casemgr needs to pass `-cppdefs '-DEXORT_CO2CLD'` for such a case.
+   casemgr `v2` passes `-cppdefs -DEXORT_CO2CLD` for such a case (done; on
+   by default with `do_exo_condense_co2`, off with `co2_cloud_rt: false`).
 
 **Sea ice and open ocean (step 5), written 2026-12-05 (owner's choices).**
 CO₂ frost never lies on open water (owner: too warm), but it can on sea ice
