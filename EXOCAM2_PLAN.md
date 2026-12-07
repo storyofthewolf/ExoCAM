@@ -499,9 +499,9 @@ radiation calls ExoCAM's `get_curr_orbit_day`). At the merge:
   live), and the open-ocean return, forced by halving the ice under a
   northern frost season (snow on open water returned to the gas, total flat
   to 1e-15 relative);
-- known limits: frost surface properties (albedo, emissivity, heat capacity)
-  on land only, not on sea ice (sea ice: albedo and emissivity written
-  2026-12-06 on `co2-condense`, below); a one-off CO₂ gain of about 4e-9 relative in
+- frost albedo and emissivity on sea ice, merged 2026-12-07 (below);
+- known limits: on sea ice the frost has no heat capacity and no insulation
+  (land has both); a one-off CO₂ gain of about 4e-9 relative in
   the first steps of a moist warm start, cause open;
 - casemgr `v2` builds a condensing `src.cam.exort` case with
   `-cppdefs -DEXORT_CO2CLD` unless the matrix says `co2_cloud_rt: false`
@@ -664,7 +664,7 @@ over a cold planet.
   atmosphere coupling, whatever the ocean's cadence.
 
 **Frost surface properties on sea ice, written 2026-12-06 (owner's choices;
-on `co2-condense`, tested 2026-12-07, below).** As on land, over the frost-covered
+tested and merged into `refactor` 2026-12-07, below).** As on land, over the frost-covered
 fraction c the ice takes the frost albedo (`exo_co2_alvis/alnir`) and
 emissivity (`exo_co2_emis`). c = d/(d + 10·z0) is now one shared function,
 `shr_condense_frost_cover` (land calls it with `zlnd`, bit for bit; sea ice
