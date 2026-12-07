@@ -502,7 +502,8 @@ radiation calls ExoCAM's `get_curr_orbit_day`). At the merge:
 - known limits: frost surface properties (albedo, emissivity, heat capacity)
   on land only, not on sea ice (sea ice: albedo and emissivity written
   2026-12-06 on `co2-condense`, below); a one-off CO₂ gain of about 4e-9 relative in
-  the first steps of a moist warm start, cause open;
+  the first steps of a moist warm start (found and fixed 2026-12-07 on
+  `co2-condense`, below);
 - casemgr `v2` builds a condensing `src.cam.exort` case with
   `-cppdefs -DEXORT_CO2CLD` unless the matrix says `co2_cloud_rt: false`
   (CAM's configure takes one CPP macro this way, so a second one cannot be
@@ -697,6 +698,24 @@ The frost is one value per cell, so c is the same on every category.
   (the emissivity's direct effect), but snowfall later outweighs it. With
   one run each, and their weather diverging once frost forms, the 8% is not
   yet separated from noise.
+
+**CO₂ ice after deep convective transport, fixed 2026-12-07.** A moist warm
+start gained about 2.3e-4 kg/m² of CO₂ (4e-9 relative), almost all at step 1.
+Probes of each column's CO₂ through one step put all of it in ZM deep
+convection (`dev/co2-condense`). `CLDICE_CO2` is transported by `convtran`
+(`is_convtran1`). Its flux form conserves each column, but its limiters assume
+a Courant number below 1. The warm-start mass fluxes exceed that, so a
+mid-level layer is left negative, and qneg3 resets it to zero after
+`physics_update`, which creates CO₂ (114 clipped points, nearly all at step 1).
+- `exo_condense_fill_convtran` (`exo_condense_mod`), called after `convtran1`
+  in `zm_conv_tend`, works on the transport tendency. A layer that would go
+  negative ends at zero, and the same mass is taken from the column's other
+  CO₂ ice in proportion. A column that stays non-negative is untouched, and
+  so is every run with the flag off.
+- Tested 2026-12-07: the moist Mars-orbit aquaplanet (30 days) now has no
+  step-1 jump and no CO₂ ice clips, and its total stays within 2.6e-15
+  relative of step 0 (before: +4.3e-9). The dry Mars land case has no deep
+  convection, and every budget line is unchanged.
 
 **Step 1 sort (2026-12-02).** The 12 changed files with no CO₂ edits, against
 1.x `cam_land_fv` at `5b64faa`:
