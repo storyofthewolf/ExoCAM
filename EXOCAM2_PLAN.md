@@ -494,8 +494,11 @@ radiation calls ExoCAM's `get_curr_orbit_day`). At the merge:
   conserved to about 1e-13 relative over five Mars years on land and one on
   sea ice (seasonal frost on ice at 1 bar; at 2 bar the slab ocean under the
   ice keeps the surface above the frost point);
-- not yet tested: the open-ocean return (no open water in the ice runs), and
-  the mixed config with the flag on;
+- also passed after the merge, on `refactor` (2026-12-06): the mixed config
+  with the flag on (modern Earth, nothing condenses: budget flat, every hook
+  live), and the open-ocean return, forced by halving the ice under a
+  northern frost season (snow on open water returned to the gas, total flat
+  to 1e-15 relative);
 - known limits: frost surface properties (albedo, emissivity, heat capacity)
   on land only, not on sea ice; a one-off CO₂ gain of about 4e-9 relative in
   the first steps of a moist warm start, cause open;
