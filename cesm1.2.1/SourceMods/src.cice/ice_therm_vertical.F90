@@ -119,7 +119,8 @@
                                   congel,      snoice,    &
                                   mlt_onset,   frz_onset, &
                                   yday,        l_stop,    &
-                                  istop,       jstop)
+                                  istop,       jstop,     &
+                                  emis)
 
 ! 
 ! !USES:
@@ -231,6 +232,9 @@
 
       integer (kind=int_kind), intent(out) :: &
          istop, jstop    ! indices of grid cell where code aborts
+      real (kind=dbl_kind), dimension (nx_block,ny_block), intent(in), &
+         optional :: &
+         emis            ! surface emissivity, frost-blended (ExoCAM CO2 frost)
 !
 !EOP
 !
@@ -372,7 +376,8 @@
                                   fsurfn,                  &
                                   fcondtopn,     fcondbot, &
                                   einit,         l_stop,   &
-                                  istop,         jstop)
+                                  istop,         jstop,    &
+                                  emis)
 
       else
 
@@ -1260,7 +1265,8 @@
                                       fsurfn,             &
                                       fcondtopn,fcondbot, &
                                       einit,    l_stop,   &
-                                      istop,    jstop)
+                                      istop,    jstop,    &
+                                      emis)
 !
 ! !USES:
 !
@@ -1338,6 +1344,9 @@
 
       integer (kind=int_kind), intent(inout) :: &
          istop, jstop    ! i and j indices of cell where model fails
+      real (kind=dbl_kind), dimension (nx_block,ny_block), intent(in), &
+         optional :: &
+         emis            ! surface emissivity, frost-blended (ExoCAM CO2 frost)
 !
 !EOP
 !
@@ -1645,7 +1654,8 @@
                               flwoutn,     fsensn,            &
                               flatn,       fsurfn,            &
                               dflwout_dT,  dfsens_dT,         &
-                              dflat_dT,    dfsurf_dT)
+                              dflat_dT,    dfsurf_dT,         &
+                              emis)
 
 !DIR$ CONCURRENT !Cray
 !cdir nodep      !NEC
@@ -2221,7 +2231,8 @@
                                  flwoutn,    fsensn,            &
                                  flatn,      fsurfn,            &
                                  dflwout_dT, dfsens_dT,         &
-                                 dflat_dT,   dfsurf_dT)
+                                 dflat_dT,   dfsurf_dT,         &
+                                 emis)
 !
 ! !USES:
 !
@@ -2268,6 +2279,9 @@
          intent(inout) :: &
          dfsurf_dT       ! derivative of fsurfn wrt Tsf
 !
+      real (kind=dbl_kind), dimension (nx_block,ny_block), intent(in), &
+         optional :: &
+         emis            ! surface emissivity, frost-blended (ExoCAM CO2 frost)
 !EOP
 !
       integer (kind=int_kind) :: &
@@ -2281,7 +2295,8 @@
          dQsfcdT     , & ! derivative of Qsfc wrt surface temperature
          qsat        , & ! the saturation humidity of air (kg/m^3)
          flwdabs     , & ! downward longwave absorbed heat flx (W/m^2)
-         tmpvar          ! 1/TsfK
+         tmpvar      , & ! 1/TsfK
+         eps             ! this cell's emissivity (ExoCAM CO2 frost)
 
 !DIR$ CONCURRENT !Cray
 !cdir nodep      !NEC
@@ -2301,15 +2316,23 @@
          dQsfcdT = TTTice * tmpvar*tmpvar * Qsfc
 
          ! longwave radiative flux
+         ! ExoCAM CO2 frost: a frost-covered cell has its own emissivity eps
+         ! (emis). merge_fluxes adds -(1-emissivity)*flw to the upward flux, so
+         ! the rest of the reflected part, (emissivity-eps)*flw, goes in here:
+         ! upward eps*sigma*T**4 + (1-eps)*flw, net eps*(flw - sigma*T**4).
+         eps = emissivity
+         if (present(emis)) eps = emis(i,j)
          flwdabs =  emissivity * flw(i,j)
-         flwoutn(i,j) = -emissivity * stefan_boltzmann * TsfK**4
+         flwoutn(i,j) = -eps * stefan_boltzmann * TsfK**4
+         if (eps /= emissivity) &
+            flwoutn(i,j) = flwoutn(i,j) - (emissivity - eps)*flw(i,j)
 
          ! downward latent and sensible heat fluxes
          fsensn(i,j) = shcoef(i,j) * (potT(i,j) - TsfK)
          flatn(i,j)  = lhcoef(i,j) * (Qa(i,j) - Qsfc)
 
          ! derivatives wrt surface temp
-         dflwout_dT(m) = - emissivity*stefan_boltzmann * c4*TsfK**3
+         dflwout_dT(m) = - eps*stefan_boltzmann * c4*TsfK**3
          dfsens_dT(m)  = - shcoef(i,j)
          dflat_dT(m)   = - lhcoef(i,j) * dQsfcdT
 

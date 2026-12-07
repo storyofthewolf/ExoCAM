@@ -259,12 +259,12 @@ contains
   !-----------------------------------------------------------------------
 
   real(r8) elemental function frost_cover(frost)
-    ! Fraction of the ground under frost: d/(d + 10*zlnd), d the frost depth.
-    use clm_varcon, only : zlnd
+    ! Fraction of the ground under frost: the shared rule d/(d + 10*zlnd), d the
+    ! frost depth (shr_condense_frost_cover; sea ice uses it with iceruf).
+    use clm_varcon,       only : zlnd
+    use shr_condense_mod, only : shr_condense_frost_cover
     real(r8), intent(in) :: frost          ! kg/m2
-    real(r8) :: d
-    d = frost/exo_densityco2fr
-    frost_cover = d/(d + 10._r8*zlnd)
+    frost_cover = shr_condense_frost_cover(frost, zlnd)
   end function frost_cover
 
   !-----------------------------------------------------------------------

@@ -36,8 +36,22 @@ module exo_cice_condense
 ! temperature becomes the category's surface temperature. cv1 is the layer's
 ! heat capacity at T1 (with the brine term for saline ice), so with brine the
 ! layer lands near, not exactly on, tcond; mass and energy are exact either
-! way. The frost's own heat capacity and its surface properties (albedo,
-! emissivity) are not applied on ice yet: mass first, as on the land.
+! way.
+!
+! Surface properties (2026-12-06), as on the land: over the frost-covered
+! fraction c = shr_condense_frost_cover(frost per unit ice area, iceruf) (the
+! shared rule, half cover at 10*iceruf = 5 mm, CICE's own snowpatch) the ice
+! takes the frost albedo (exo_co2_alvis/alnir) and emissivity (exo_co2_emis).
+! exo_cice_frost_cover and exo_cice_frost_emis fill one block's arrays; CICE's
+! shortwave (ice_shortwave: compute_albedos, absorbed_solar) and surface
+! longwave (ice_therm_vertical: surface_fluxes) take them as optional
+! arguments from step_radiation_iblk, init_shortwave and step_therm1_iblk.
+! The frost is one value per cell, so c is the same on every category.
+! Not applied on ice: the frost's heat capacity (while frost lies, the adapter
+! holds the surface at the frost point, so it would change only at the frost
+! point's drift with surface pressure, and CICE's heat solver has no frost
+! layer to carry it), and the frost's insulation (deferred: thick frost on
+! thin ice only; it needs CICE's conductivities).
 !-----------------------------------------------------------------------
   use ice_kinds_mod
   use exoplanet_mod, only : do_exo_condense_co2, exo_co2vmr
@@ -51,6 +65,8 @@ module exo_cice_condense
   public :: exo_cice_co2frost          ! the step's frost update (from ice_run_mct)
   public :: exo_cice_condense_export   ! one cell's exports (from ice_export_mct)
   public :: exo_cice_condense_sent     ! after the export: the deposition count restarts
+  public :: exo_cice_frost_cover       ! one block's frost-covered fraction (albedo)
+  public :: exo_cice_frost_emis        ! one block's surface emissivity (longwave)
 
   real (kind=dbl_kind), public, allocatable :: co2frost(:,:,:)   ! CO2 frost per unit cell area (kg/m2), restart
   real (kind=dbl_kind), allocatable :: co2snow(:,:,:)            ! imported CO2 snowfall (kg/m2/s)
@@ -275,5 +291,52 @@ contains
     if (.not. do_exo_condense_co2) return
     if (allocated(co2dep_acc)) co2dep_acc = 0._dbl_kind
   end subroutine exo_cice_condense_sent
+
+  !-----------------------------------------------------------------------
+
+  subroutine exo_cice_frost_cover(iblk, fcov)
+    ! Fraction of the ice under CO2 frost in block iblk (0 where no frost or
+    ! no ice, and with the flag off). The same on every category.
+    use ice_blocks,       only : nx_block, ny_block
+    use ice_state,        only : aice
+    use ice_constants,    only : c0, c1, puny, iceruf
+    use shr_condense_mod, only : shr_condense_frost_cover
+    integer,              intent(in)  :: iblk
+    real (kind=dbl_kind), intent(out) :: fcov(nx_block,ny_block)
+    integer :: i, j
+
+    fcov(:,:) = c0
+    if (.not. do_exo_condense_co2) return
+    if (.not. allocated(co2frost)) return
+    do j = 1, ny_block
+    do i = 1, nx_block
+       if (co2frost(i,j,iblk) > c0 .and. aice(i,j,iblk) > puny) &
+          fcov(i,j) = shr_condense_frost_cover(co2frost(i,j,iblk)/min(aice(i,j,iblk), c1), iceruf)
+    enddo
+    enddo
+  end subroutine exo_cice_frost_cover
+
+  !-----------------------------------------------------------------------
+
+  subroutine exo_cice_frost_emis(iblk, emis)
+    ! Surface emissivity in block iblk: CICE's own (ice_constants emissivity),
+    ! blended with exo_co2_emis over the frost-covered fraction.
+    use ice_blocks,    only : nx_block, ny_block
+    use ice_constants, only : c0, c1, emissivity
+    use exoplanet_mod, only : exo_co2_emis
+    integer,              intent(in)  :: iblk
+    real (kind=dbl_kind), intent(out) :: emis(nx_block,ny_block)
+    real (kind=dbl_kind) :: fcov(nx_block,ny_block)
+    integer :: i, j
+
+    emis(:,:) = emissivity
+    if (.not. do_exo_condense_co2) return
+    call exo_cice_frost_cover(iblk, fcov)
+    do j = 1, ny_block
+    do i = 1, nx_block
+       if (fcov(i,j) > c0) emis(i,j) = (c1 - fcov(i,j))*emissivity + fcov(i,j)*exo_co2_emis
+    enddo
+    enddo
+  end subroutine exo_cice_frost_emis
 
 end module exo_cice_condense
