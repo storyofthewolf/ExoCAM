@@ -7,8 +7,9 @@ program test_shr_condense
 ! a surface below the frost point with net energy coming in and little or no
 ! frost (it sublimated frost that did not exist, creating CO2).
   use shr_kind_mod,     only: r8 => shr_kind_r8
-  use exoplanet_mod,    only: exo_co2latsub
-  use shr_condense_mod, only: shr_condense_co2_frost, get_condense_temp, igCO2
+  use exoplanet_mod,    only: exo_co2latsub, exo_densityco2fr
+  use shr_condense_mod, only: shr_condense_co2_frost, get_condense_temp, igCO2, &
+                              shr_condense_frost_cover
   implicit none
 
   real(r8), parameter :: dt = 1800._r8
@@ -50,7 +51,15 @@ program test_shr_condense
   call run(160._r8, 0._r8, 0.3_r8, 0._r8)
   call check('snowfall accumulates', dm == 0._r8 .and. fnew == 0.3_r8 .and. atfp)
 
-  ! 8. a sweep: the invariants hold everywhere
+  ! 8. frost cover: none without frost, half at depth 10*z0, rising toward 1
+  call check('frost cover: 0 without frost', shr_condense_frost_cover(0._r8, 5.e-4_r8) == 0._r8)
+  call check('frost cover: half at depth 10*z0 (sea ice, 5 mm)', &
+       abs(shr_condense_frost_cover(5.e-3_r8*exo_densityco2fr, 5.e-4_r8) - 0.5_r8) < 1.e-12_r8)
+  call check('frost cover: below 1, rising with depth', &
+       shr_condense_frost_cover(100._r8, 5.e-4_r8) < 1._r8 .and. &
+       shr_condense_frost_cover(100._r8, 5.e-4_r8) > shr_condense_frost_cover(1._r8, 5.e-4_r8))
+
+  ! 9. a sweep: the invariants hold everywhere
   call sweep()
 
   write(*,'(a,i0,a,i0)') 'shr_condense: ', ncase - nfail, ' passed of ', ncase

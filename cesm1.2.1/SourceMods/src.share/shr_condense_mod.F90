@@ -4,6 +4,7 @@ module shr_condense_mod
 !
 !   get_condense_temp       frost-point curve of a condensing gas
 !   shr_condense_co2_frost  CO2 frost update for one surface point
+!   shr_condense_frost_cover fraction of a surface under CO2 frost
 !
 ! The frost update is the one place the surface CO2 mass budget is decided.
 ! Each surface model (CLM; later docn, cice) keeps its own frost reservoir and
@@ -23,7 +24,7 @@ module shr_condense_mod
 !------------------------------------------------------------------------------
 
   use shr_kind_mod,   only: r8 => shr_kind_r8
-  use exoplanet_mod,  only: exo_co2latsub
+  use exoplanet_mod,  only: exo_co2latsub, exo_densityco2fr
 
   implicit none
   private
@@ -33,6 +34,7 @@ module shr_condense_mod
 
   public :: get_condense_temp
   public :: shr_condense_co2_frost
+  public :: shr_condense_frost_cover
 
 !==============================================================================
 contains
@@ -110,4 +112,19 @@ contains
 
   end subroutine shr_condense_co2_frost
 
+!==============================================================================
+
+  real(r8) elemental function shr_condense_frost_cover(frost, z0)
+    ! Fraction of a surface under CO2 frost, d/(d + 10*z0): d the frost depth
+    ! (frost/exo_densityco2fr), z0 the bare surface's roughness length (CLM's
+    ! zlnd on soil, CICE's iceruf on sea ice). CLM 4.0's old snow-cover form;
+    ! half cover at d = 10*z0. One rule for every surface.
+    real(r8), intent(in) :: frost   ! frost per unit area of the surface (kg/m2)
+    real(r8), intent(in) :: z0      ! roughness length of the bare surface (m)
+    real(r8) :: d
+    d = frost/exo_densityco2fr
+    shr_condense_frost_cover = d/(d + 10._r8*z0)
+  end function shr_condense_frost_cover
+
+!==============================================================================
 end module shr_condense_mod

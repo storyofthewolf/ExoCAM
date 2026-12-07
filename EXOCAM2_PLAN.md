@@ -500,7 +500,8 @@ radiation calls ExoCAM's `get_curr_orbit_day`). At the merge:
   northern frost season (snow on open water returned to the gas, total flat
   to 1e-15 relative);
 - known limits: frost surface properties (albedo, emissivity, heat capacity)
-  on land only, not on sea ice; a one-off CO₂ gain of about 4e-9 relative in
+  on land only, not on sea ice (sea ice: albedo and emissivity written
+  2026-12-06 on `co2-condense`, below); a one-off CO₂ gain of about 4e-9 relative in
   the first steps of a moist warm start, cause open;
 - casemgr `v2` builds a condensing `src.cam.exort` case with
   `-cppdefs -DEXORT_CO2CLD` unless the matrix says `co2_cloud_rt: false`
@@ -661,6 +662,32 @@ over a cold planet.
   as often as the atmosphere, since CAM applies each import once per its own
   interval. The open-ocean return is computed by the coupler at every
   atmosphere coupling, whatever the ocean's cadence.
+
+**Frost surface properties on sea ice, written 2026-12-06 (owner's choices;
+on `co2-condense`, not yet run).** As on land, over the frost-covered
+fraction c the ice takes the frost albedo (`exo_co2_alvis/alnir`) and
+emissivity (`exo_co2_emis`). c = d/(d + 10·z0) is now one shared function,
+`shr_condense_frost_cover` (land calls it with `zlnd`, bit for bit; sea ice
+with CICE's `iceruf`, half cover at 5 mm, which is CICE's own `snowpatch`).
+The frost is one value per cell, so c is the same on every category.
+- Albedo: stock copies of `ice_shortwave.F90` (`compute_albedos`,
+  `absorbed_solar`, `init_shortwave`) and `ice_step_mod.F90`
+  (`step_radiation_iblk`) take c as an optional argument. The frost lies over
+  the ice-and-snow result: albedo and absorbed SW blend linearly in c (so
+  CICE's absorbed SW matches the exported albedos), and no SW penetrates
+  under frost, as under snow.
+- Emissivity: a stock copy of `CICE_RunMod.F90` (`cpl_share`,
+  `step_therm1_iblk`) passes a blended emissivity down `thermo_vertical` →
+  `temperature_changes` → `surface_fluxes`. `merge_fluxes` already adds the
+  reflected (1 − ε)·LW↓ with CICE's own ε (1.0 in ExoCAM), so
+  `surface_fluxes` adds the rest, (ε − e)·LW↓, to the upward flux: upward
+  e·σT⁴ + (1 − e)·LW↓, net e·(LW↓ − σT⁴), as CLM does. ExoRT (without
+  `-DEXORT_SRF_EMISS`) takes that upward flux as given, so energy closes.
+- Not on ice: the frost's heat capacity (the adapter holds frost at the frost
+  point, and CICE's solver has no frost layer to carry it), and insulation
+  (owner, 2026-12-06: deferred; thick frost on thin ice only).
+- With no frost every changed expression is the stock one, so flag-off and
+  frost-free runs stay bit for bit.
 
 **Step 1 sort (2026-12-02).** The 12 changed files with no CO₂ edits, against
 1.x `cam_land_fv` at `5b64faa`:
