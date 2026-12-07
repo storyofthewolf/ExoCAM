@@ -284,6 +284,7 @@ subroutine zm_conv_tend(pblh    ,mcon    ,cme     , &
    use constituents,  only: pcnst, cnst_get_ind, cnst_is_convtran1
    use check_energy,  only: check_energy_chng
    use physconst,     only: gravit
+   use exo_condense_mod, only: exo_condense_fill_convtran
    use phys_control,  only: cam_physpkg_is
 
    ! Arguments
@@ -590,6 +591,9 @@ subroutine zm_conv_tend(pblh    ,mcon    ,cme     , &
                   jt(:,lchnk),maxg(:,lchnk), ideep(:,lchnk), 1, lengath(lchnk),  &
                   nstep,   fracis,  ptend_loc%q, fake_dpdry)
    call t_stopf ('convtran1')
+
+   ! ExoCAM: CO2 ice left non-negative without creating CO2 (only with do_exo_condense_co2)
+   call exo_condense_fill_convtran(state1, ptend_loc, ztodt)
 
    call outfld('ZMDICE ',ptend_loc%q(1,1,ixcldice) ,pcols   ,lchnk   )
    call outfld('ZMDLIQ ',ptend_loc%q(1,1,ixcldliq) ,pcols   ,lchnk   )
