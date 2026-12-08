@@ -484,9 +484,10 @@ variables, not parameters.
 ## Phase 3b — CO₂ condensation (in 2.0, design agreed 2026-12-02)
 
 CO₂ condensation is part of 2.0's science case (Decisions) and exists **only in
-v2**. Work happens on branch `co2-condense`, cut from `refactor` and merged back
-into it when land conserves mass. `refactor` is merged into `co2-condense` as it
-moves. At the release, `refactor` (with CO₂ condensation in it) goes to `main`.
+v2**. It was developed on branch `co2-condense`, cut from `refactor` and merged
+back into it (2026-12-06, then each fix). The branch was retired on 2026-12-07,
+once it matched `refactor`: work continues on `refactor` (ExoRT likewise). At the
+release, `refactor` (with CO₂ condensation in it) goes to `main`.
 
 **Merged into `refactor` 2026-12-06** (ExoCAM and ExoRT together: ExoRT's
 radiation calls ExoCAM's `get_curr_orbit_day`). At the merge:
