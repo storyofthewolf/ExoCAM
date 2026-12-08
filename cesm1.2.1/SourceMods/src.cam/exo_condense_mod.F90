@@ -60,6 +60,7 @@ public exo_condense_check      ! around both steps: stop, with the column, on a 
 public exo_condense_import     ! atm_comp_mct, after each import: start a coupling interval's exchange
 public exo_condense_dep_applied ! atm_comp_mct, after cam_run2: the imported deposition is used
 public exo_condense_rcpl_dt    ! 1 / coupling interval (1/s), for the snowfall export
+public exo_condense_fill_convtran ! zm_conv_tend, after convtran: CO2 ice kept non-negative, column mass conserved
 
 
 ! Global variables
@@ -393,6 +394,61 @@ subroutine co2_columns(state, cam_in, cam_out, col)
   enddo
 
 end subroutine co2_columns
+
+
+!=======================================================================
+subroutine exo_condense_fill_convtran(state, ptend, dt)
+!-----------------------------------------------------------------------
+! Deep convective transport (ZM convtran) of CLDICE_CO2 conserves each
+! column's CO2 ice, but its limiters assume a Courant number below 1, and
+! with the large mass fluxes of a warm start a layer can be left negative;
+! qneg3 then resets it to zero after physics_update, which creates CO2.
+! Here, on the convtran tendency: a layer that would go negative ends at
+! zero, and the same mass is taken from the column's other CO2 ice in
+! proportion to it. Does nothing in a column that stays non-negative.
+!
+  type(physics_state), intent(in)    :: state   ! the state convtran saw
+  type(physics_ptend), intent(inout) :: ptend   ! convtran's tendencies (kg/kg/s)
+  real(r8),            intent(in)    :: dt      ! the step physics_update applies (s)
+
+  real(r8) :: qn(pver)       ! CLDICE_CO2 after the step [kg/kg]
+  real(r8) :: deficit        ! mass the negative layers lack [kg/m2 * g]
+  real(r8) :: avail          ! mass in the other layers [kg/m2 * g]
+  real(r8) :: fac
+  integer  :: i, k, m
+
+  if (.not. do_exo_condense_co2) return
+  m = ixcldice_co2
+  if (.not. ptend%lq(m)) return
+
+  do i = 1, state%ncol
+    do k = 1, pver
+      qn(k) = state%q(i,k,m) + dt*ptend%q(i,k,m)
+    enddo
+    if (minval(qn) >= 0._r8) cycle
+    deficit = 0._r8
+    avail   = 0._r8
+    do k = 1, pver
+      if (qn(k) < 0._r8) then
+        deficit = deficit - qn(k)*state%pdel(i,k)
+      else
+        avail   = avail   + qn(k)*state%pdel(i,k)
+      endif
+    enddo
+    ! convtran conserves the column, so avail >= deficit unless the column
+    ! came in with negative ice; then take what there is
+    fac = 0._r8
+    if (avail > 0._r8) fac = max(0._r8, 1._r8 - deficit/avail)
+    do k = 1, pver
+      if (qn(k) < 0._r8) then
+        ptend%q(i,k,m) = -state%q(i,k,m)/dt
+      else
+        ptend%q(i,k,m) = (qn(k)*fac - state%q(i,k,m))/dt
+      endif
+    enddo
+  enddo
+
+end subroutine exo_condense_fill_convtran
 
 
 !=======================================================================
