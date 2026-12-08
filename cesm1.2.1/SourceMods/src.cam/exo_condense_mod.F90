@@ -83,7 +83,7 @@ logical,  parameter :: co2_reff_fixed = .false.
 real(r8), parameter :: rei_co2_fixed = 50.0_r8         ! microns
 ! fixed number of CCN everywhere (the LMD method, Forget et al. 2013)
 logical,  parameter :: co2_reff_fixedccn = .true.
-real(r8), parameter :: ncloud_co2 = 1.0e5_r8           ! cloud number concentration per kg of air (Forget et al. 2013 baseline)
+real(r8), parameter :: ncloud_co2 = 1.0e6_r8           ! cloud number concentration per kg of air (trial: Forget et al. 2013 Fig. 13 warmest)
 ! scale height dependent variation in CO2 cloud radii (the DRAMATIC method, Kuroda et al. 2013)
 logical,  parameter :: co2_reff_scaleheight = .false.
 real(r8), parameter :: r0 = 50.e-6_r8                  ! [m]
