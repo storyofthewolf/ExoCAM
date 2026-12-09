@@ -41,7 +41,9 @@ Operations, applied in this order:
      ncdata must match it to within a few percent or the run crashes, and the
      model uses the exoplanet_mod value thereafter.
 
-  3. Dry: zero Q, CLDLIQ, CLDICE.
+  3. Dry: Q = 1e-12 kg/kg (Q_DRY), CLDLIQ and CLDICE zero.  Not exactly zero
+     water: a fresh cam_land_fv start with Q = 0 everywhere crashes within a
+     few steps (NaN at the first radiation step or in the dynamics).
 
   4. Optional re-balance for a new composition (off by default), for
      bootstrapping a run from another case's restart when the dry-air
@@ -251,10 +253,14 @@ def change_levels(template, out, nlev_out, exocam_root=None, grid_file=None,
 # Pressure change + dry (in place)
 # ---------------------------------------------------------------------------
 
+# Water vapour of a "dry" IC (kg/kg): radiatively nothing, but not exactly zero.
+Q_DRY = 1.0e-12
+
+
 def apply_pressure_and_dry(path, pstd_bar=None, dry=False, ps_mode='flat',
                            verbose=True):
-    """Rewrite PS/P0 (changepress_cesm.pro semantics) and/or zero the water
-    fields, in place. Fields other than PS/P0/Q/CLDLIQ/CLDICE are untouched."""
+    """Rewrite PS/P0 (changepress_cesm.pro semantics) and/or dry the water
+    fields (Q = Q_DRY, condensate zero), in place. Fields other than PS/P0/Q/CLDLIQ/CLDICE are untouched."""
     if ps_mode not in ('flat', 'scaled'):
         raise ValueError("ps_mode must be 'flat' or 'scaled'")
     with nc.Dataset(path, 'r+') as d:
@@ -275,11 +281,11 @@ def apply_pressure_and_dry(path, pstd_bar=None, dry=False, ps_mode='flat',
             d['P0'][:] = P0_out
             d['PS'][:] = PS_out
         if dry:
-            for name in ('Q', 'CLDLIQ', 'CLDICE'):
+            for name, value in (('Q', Q_DRY), ('CLDLIQ', 0.0), ('CLDICE', 0.0)):
                 if name in d.variables:
-                    d[name][:] = 0.0
+                    d[name][:] = value
             if verbose:
-                print("dry: Q, CLDLIQ, CLDICE set to zero")
+                print(f"dry: Q = {Q_DRY:g}, CLDLIQ and CLDICE zero")
     return path
 
 
@@ -425,7 +431,7 @@ def main(argv=None):
                    help='flat: PS=P0=pstd everywhere (ExoCAM convention); '
                         'scaled: scale the template PS field')
     p.add_argument('-d', '--dry', action='store_true',
-                   help='zero out water and clouds from new ic')
+                   help='dry the new ic: Q = 1e-12 kg/kg, no condensate')
     p.add_argument('-w', '--overwrite', action='store_true',
                    help='force overwrite of output files')
     p.add_argument('--exocam-root', default=None,
