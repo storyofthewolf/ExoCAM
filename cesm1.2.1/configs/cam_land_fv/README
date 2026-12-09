@@ -40,6 +40,12 @@ set exo_solar_file in $CASEROOT/SourceMods/src.share/exoplanet_mod.F90
      to an 84-band file, $EXORT_PATH/ExoRT/data/stellar/*_n84.nc
 keep NTHRDS_ATM = 1
 
+== dry starts ==
+A dry initial file must hold a trace of water vapour, Q = 1e-12 kg/kg, not
+exactly zero: with Q = 0 everywhere a fresh start crashes within a few steps.
+The dry files in initial_files/cam_land_fv, and tools/py_progs/mod_ncdata.py
+--dry, use 1e-12.
+
 == finish ==
 build and run
 
