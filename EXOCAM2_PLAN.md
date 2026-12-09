@@ -503,6 +503,12 @@ radiation calls ExoCAM's `get_curr_orbit_day`). At the merge:
 - frost albedo and emissivity on sea ice, merged 2026-12-07 (below);
 - the one-off CO₂ gain of about 4e-9 relative in the first steps of a
   moist warm start, fixed and merged 2026-12-07 (below);
+- CO₂ ice cloud nuclei: `ncloud_co2` in `exo_condense_mod.F90` raised from
+  1e4 to 1e5 per kg of air, the baseline of Forget et al. (2013), merged
+  2026-12-08 from trial branch `co2-ccn` (`dev/co2-condense`). Particles are
+  about half the radius, fall more slowly and are optically thicker per gram.
+  On 2-bar Mars this gives a warmer climate than Forget's at the same nuclei
+  (a known difference);
 - known limits: on sea ice the frost has no heat capacity and no insulation
   (land has both);
 - casemgr `v2` builds a condensing `src.cam.exort` case with
