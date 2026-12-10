@@ -802,29 +802,11 @@ subroutine exo_condense_co2(state, pbuf, co2snow, ptend)
     !! Forget et al. (1998)
     if (do_forget1998) then
 
-      ! top layer: no incoming sedimentation, no potential-energy or heat correction
-      k = 1
-      do i = 1, ncol
-        if (tmid_tmp(i,k) .lt. tnuc(i,k)) then
-          cond_tend(i,k) = SHR_CONST_CPDAIR/SHR_CONST_CO2LATSUB * (tcond(i,k)-tmid_tmp(i,k)) / subtime
-          cld_tend(i,k)  = cond_tend(i,k)
-          temp_tend(i,k) = (tcond(i,k)-tmid_tmp(i,k)) / subtime
-          cld_tmp(i,k)   = cld_tmp(i,k)  + cld_tend(i,k)  * subtime
-          tmid_tmp(i,k)  = tmid_tmp(i,k) + temp_tend(i,k) * subtime
-          cond_accum(i,k) = cond_accum(i,k) + cld_tend(i,k) * subtime
-        endif
-        if (cld_tmp(i,k) .lt. 0.0_r8) then
-          ! the clamped deficit never existed as ice: do not credit the gas for it
-          cond_accum(i,k) = cond_accum(i,k) - cld_tmp(i,k)
-          cld_tmp(i,k) = 0.0_r8
-        endif
-        sed_tend_diag(i,k)  = sed_tend_diag(i,k)  + sed_tend(i,k)/nsubsteps_co2cld
-        cond_tend_diag(i,k) = cond_tend_diag(i,k) + cond_tend(i,k)/nsubsteps_co2cld
-        temp_tend_diag(i,k) = temp_tend_diag(i,k) + temp_tend(i,k)/nsubsteps_co2cld
-      enddo
-
-      ! layers below
-      do k = 2, pver
+      ! Every layer, the top one included: nucleation below tnuc, growth or
+      ! sublimation wherever ice exists. In the top layer kstar = k and
+      ! fxcld_in = 0 (nothing falls in), so the potential-energy and heat
+      ! terms are zero there.
+      do k = 1, pver
         do i = 1, ncol
           ! nucleation occurs or cloud already exists
           if ((tmid_tmp(i,k) .lt. tnuc(i,k)) .or. (cld_tmp(i,k) .gt. 1.e-20_r8)) then
