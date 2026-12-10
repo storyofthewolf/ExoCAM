@@ -820,13 +820,18 @@ subroutine exo_condense_co2(state, pbuf, co2snow, ptend)
             cld_tend(i,k)  = cond_tend(i,k) - pot_tend(i,k) - heat_tend(i,k)
             temp_tend(i,k) = (tcond(i,k)-tmid_tmp(i,k))/subtime
 
-            ! cloud sublimes entirely
-            if ((cld_tmp(i,k) .lt. -cond_tend(i,k)*subtime) .and. (cld_tmp(i,k) .gt. 0.0_r8)) then
+            ! cloud sublimes entirely: the full tendency (falling-ice terms
+            ! included) would take more ice than the layer holds. All of it
+            ! sublimes (latent heat on cld_tmp); the potential-energy and
+            ! ice-warming terms stay on the ice that fell in (fxcld_in), as in
+            ! the branch above, so cp*dT = L*cld_tend + (g dz + cp_ice dT)*fxcld_in
+            ! in both branches.
+            if ((cld_tmp(i,k) .lt. -cld_tend(i,k)*subtime) .and. (cld_tmp(i,k) .gt. 0.0_r8)) then
               cld_tend(i,k) = -cld_tmp(i,k) / subtime
               temp_tend(i,k) = 1._r8/ SHR_CONST_CPDAIR * &
-                    (-SHR_CONST_CO2LATSUB + &
-                      SHR_CONST_G*(state%zm(i,kstar) - state%zm(i,k)) + &
-                      cpco2ice*(tmid_tmp(i,kstar) - tmid_tmp(i,k)))  * cld_tmp(i,k) / subtime
+                    (-SHR_CONST_CO2LATSUB * cld_tmp(i,k) / subtime + &
+                     (SHR_CONST_G*(state%zm(i,kstar) - state%zm(i,k)) + &
+                      cpco2ice*(tmid_tmp(i,kstar) - tmid_tmp(i,k))) * fxcld_in(i,k))
             endif
 
             cld_tmp(i,k)  = cld_tmp(i,k)  + cld_tend(i,k)*subtime
