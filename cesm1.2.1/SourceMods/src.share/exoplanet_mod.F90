@@ -198,6 +198,11 @@ module exoplanet_mod
   real(r8), public, parameter :: exo_co2_alnir     = 0.50_r8    ! near-IR albedo of CO2 frost (Forget 2013)
   real(r8), public, parameter :: exo_co2ice_ti     = 1000.0_r8  ! thermal inertia of CO2 frost (J m-2 s-1/2 K-1)
   real(r8), public, parameter :: exo_co2ice_thick  = 0.05_r8    ! frost depth (m) that insulates the layers below
+  !! CO2 ice cloud microphysics (fixed number of nuclei, the LMD method)
+  real(r8), public, parameter :: exo_co2_ncloud    = 1.0e5_r8   ! cloud particles (nuclei) per kg of air; 1e5 = Forget et al. (2013)
+                                                                ! baseline, the warm end (Turbet et al. 2017); fewer nuclei give larger,
+                                                                ! faster-falling particles and less cloud warming
+  real(r8), public, parameter :: exo_co2_supersat  = 1.35_r8    ! saturation ratio needed to nucleate new ice (Glandorf et al. 2002: 35%)
 
 
   !! ===================================================================== !!

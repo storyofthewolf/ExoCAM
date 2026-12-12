@@ -38,7 +38,7 @@ use shr_const_mod, only: SHR_CONST_G, SHR_CONST_CPDAIR, SHR_CONST_CO2LATSUB, &
                          SHR_CONST_PI, SHR_CONST_DENSITYCO2ICE, SHR_CONST_RGAS, SHR_CONST_AVOGAD
 use ppgrid,        only: pcols, pver, pverp
 use constituents,  only: pcnst, cnst_get_ind, cnst_type
-use exoplanet_mod, only: do_exo_condense_co2, exo_co2vmr, exo_co2mmr
+use exoplanet_mod, only: do_exo_condense_co2, exo_co2vmr, exo_co2mmr, exo_co2_ncloud, exo_co2_supersat
 use physics_types, only: physics_state, physics_ptend, physics_ptend_init, set_state_pdry
 use cam_history,   only: outfld
 use physconst,     only: rair
@@ -75,7 +75,7 @@ integer :: cicewp_co2_idx = 0
 
 !! CO2 cloud condensation
 integer,  parameter :: nsubsteps_co2cld = 20      ! number of substeps for CO2 cloud computation
-real(r8), parameter :: co2_supersat = 1.35_r8     ! CO2 supersaturation threshold for nucleation
+real(r8), parameter :: co2_supersat = exo_co2_supersat  ! saturation ratio to nucleate (exoplanet_mod.F90)
 
 !!-----  CO2 cloud radii options  -----  select one only
 ! fixed value for CO2 ice cloud radii
@@ -83,7 +83,7 @@ logical,  parameter :: co2_reff_fixed = .false.
 real(r8), parameter :: rei_co2_fixed = 50.0_r8         ! microns
 ! fixed number of CCN everywhere (the LMD method, Forget et al. 2013)
 logical,  parameter :: co2_reff_fixedccn = .true.
-real(r8), parameter :: ncloud_co2 = 1.0e5_r8           ! cloud number concentration per kg of air (Forget et al. 2013 baseline)
+real(r8), parameter :: ncloud_co2 = exo_co2_ncloud     ! cloud particles per kg of air (exoplanet_mod.F90)
 ! scale height dependent variation in CO2 cloud radii (the DRAMATIC method, Kuroda et al. 2013)
 logical,  parameter :: co2_reff_scaleheight = .false.
 real(r8), parameter :: r0 = 50.e-6_r8                  ! [m]
