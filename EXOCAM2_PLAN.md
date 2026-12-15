@@ -509,6 +509,12 @@ radiation calls ExoCAM's `get_curr_orbit_day`). At the merge:
   about half the radius, fall more slowly and are optically thicker per gram.
   On 2-bar Mars this gives a warmer climate than Forget's at the same nuclei
   (a known difference);
+- CO₂ ice cloud nuclei default lowered back to 1e4 per kg of air, now the
+  `exoplanet_mod.F90` parameter `exo_co2_ncloud` (owner, 2026-12-15): a
+  conservative baseline for exoplanets, whose clouds about repay the warming
+  lost by condensing (early Mars 0.5–4 bar within ~1 K of no condensation
+  after 20 Mars years; 2 bar 228.0 K, ~5 K above Forget's 1e4 run). 1e5
+  reproduces Forget's baseline set-up and remains a parameter choice;
 - known limits: on sea ice the frost has no heat capacity and no insulation
   (land has both);
 - casemgr `v2` builds a condensing `src.cam.exort` case with
