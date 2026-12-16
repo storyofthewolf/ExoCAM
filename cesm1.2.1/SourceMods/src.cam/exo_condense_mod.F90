@@ -175,8 +175,8 @@ subroutine exo_condense_init
   call addfld('CLDICE_CO2',     'kg/kg',   pver, 'A', 'CO2 ice cloud condensate', phys_decomp)
   call addfld('CLDICE_CO2_COL', 'g/m2',    pver, 'A', 'CO2 ice cloud condensate path per layer', phys_decomp)
   call addfld('CLDICE_CO2_RHO', 'kg/m3',   pver, 'A', 'CO2 ice cloud condensate density', phys_decomp)
-  call addfld('CLDICE_CO2_TEND',      'kg/kg/s', pver, 'A', 'CO2 ice cloud tendency, cond -heat -pot', phys_decomp)
-  call addfld('CLDICE_CO2_COND_TEND', 'kg/kg/s', pver, 'A', 'CO2 ice cloud condensation tendency', phys_decomp)
+  call addfld('CLDICE_CO2_TEND',      'kg/kg/s', pver, 'A', 'CO2 ice cloud total tendency (cond - heat - pot + sed)', phys_decomp)
+  call addfld('CLDICE_CO2_COND_TEND', 'kg/kg/s', pver, 'A', 'CO2 ice cloud condensation (+), sublimation (-) applied', phys_decomp)
   call addfld('CLDICE_CO2_HEAT_TEND', 'kg/kg/s', pver, 'A', 'CO2 ice cloud tendency, heating falling ice', phys_decomp)
   call addfld('CLDICE_CO2_POT_TEND',  'kg/kg/s', pver, 'A', 'CO2 ice cloud tendency, potential energy of falling ice', phys_decomp)
   call addfld('CLDICE_CO2_SED_TEND',  'kg/kg/s', pver, 'A', 'CO2 ice cloud sedimentation tendency', phys_decomp)
@@ -832,6 +832,10 @@ subroutine exo_condense_co2(state, pbuf, co2snow, ptend)
                     (-SHR_CONST_CO2LATSUB * cld_tmp(i,k) / subtime + &
                      (SHR_CONST_G*(state%zm(i,kstar) - state%zm(i,k)) + &
                       cpco2ice*(tmid_tmp(i,kstar) - tmid_tmp(i,k))) * fxcld_in(i,k))
+              ! diagnostic only: the phase change actually applied, so that
+              ! CLDICE_CO2_COND_TEND - POT_TEND - HEAT_TEND is the ice change
+              ! made here (it was the unlimited potential, far too negative)
+              cond_tend(i,k) = cld_tend(i,k) + pot_tend(i,k) + heat_tend(i,k)
             endif
 
             cld_tmp(i,k)  = cld_tmp(i,k)  + cld_tend(i,k)*subtime
