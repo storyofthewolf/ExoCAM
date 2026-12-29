@@ -341,23 +341,6 @@ SUBROUTINE shr_flux_atmOcn(nMax  ,zbot  ,ubot  ,vbot  ,thbot ,   &
             evap(n) = lat(n)/ (shr_const_latvap)
         end if
 
-
-      !   if (n==1) then
-      !      write(s_logunit,*) "Sea Surface T:", ts(n)
-      !      write(s_logunit,*) "Atmospheric bottom layer T:", tbot(n)
-      !      !write(s_logunit,*) "Atmospheric bottom layer Theta:", thbot(n)
-      !      !write(s_logunit,*) "tstar:", tstar, "ustar:", ustar
-      !      !write(s_logunit,*) "cp:", cp, "tau:", tau
-      !      !write(s_logunit,*) "shr_const_cpvir:", shr_const_cpvir, "ssq:", ssq
-      !    !   write(s_logunit,*) "latent heat flux:", lat(n)
-      !    !   write(s_logunit,*) "sensible heat flux:", sen(n)
-      !    !   write(s_logunit,*) "lwup:", lwup(n)
-      !      write(s_logunit,*) "water flux:", evap(n)
-      !      write(s_logunit,*) "qstar:", qstar, "re:", re, "delq:", delq
-      !      write(s_logunit,*) "qbot:", qbot(n), "ssq:", ssq, "rbot:", rbot(n), "qsat:", qsat(ts(n),pbot), "pbot:", pbot
-      !      write(s_logunit,*) " "
-      !   end if
-
         
         !------------------------------------------------------------
         ! compute diagnositcs: 2m ref T & Q, 10m wind speed squared

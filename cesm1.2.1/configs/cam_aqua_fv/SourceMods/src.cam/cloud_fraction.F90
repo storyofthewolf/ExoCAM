@@ -409,7 +409,7 @@ subroutine cldfrc(lchnk   ,ncol    , pbuf,  &
     as=-68.4202_r8
     bs=0.983917_r8
     cs=2.81795_r8
-    !set wood and field paramaters...
+    !set wood and field parameters...
     Kc=75._r8
 
 

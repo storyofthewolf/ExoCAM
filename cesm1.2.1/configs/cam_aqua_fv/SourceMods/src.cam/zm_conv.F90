@@ -663,7 +663,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
       dsubcld_2(i) = 0._r8
       index(i) = 0
       ideep(i) = 0
-      !write(iulog,*) "pcols:", pcols, "ncol:", ncol, "i:", i, "ideep(i):", ideep(i)
    end do
 
       !  Evaluate Tparcel, qsat(Tparcel), buoyancy and CAPE, 
@@ -695,11 +694,7 @@ subroutine zm_convr(lchnk   ,ncol    , &
    do ii=1,lengath
       i=index(ii)
       ideep(ii)=i
-      !if (lchnk==122) write(iulog,*) "i:", i, "ii:", ii, "ideep(i):", ideep(ii)
    end do
-
-! write(iulog,*) "*** ZM_CONV: Finding convective regions. lchnk:", lchnk, "lengath: ", lengath, "ideep: ", ideep
-
 !
 ! obtain gathered arrays necessary for ensuing calculations.
 !
@@ -737,10 +732,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
       lelg_2(i) = lel_2(ideep(i))
       maxg_2(i) = maxi_2(ideep(i))
    end do
-
-   ! capeg_2(:) = 0._r8
-   ! lelg_2(:) = 2
-   ! maxg_2(:) = 2
 !
 ! calculate sub-cloud layer pressure "thickness" for use in
 ! closure and tendency routines.
@@ -755,8 +746,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
          end if
       end do
    end do
-
-! write(iulog,*) "lchnk:", lchnk,"maxg_1:", maxg_1, "dsubcld_1:", dsubcld_1
 !
 ! define array of factors (alpha) which defines interfacial
 ! values, as well as interfacial values for (q,s) used in
@@ -839,30 +828,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
       end do
    end do
 
-   ! mu_2(:,:) = 0._r8 !debug
-   ! eu_2(:,:) = 0._r8 
-   ! du_2(:,:) = 0._r8 
-   ! md_2(:,:) = 0._r8 
-   ! ed_2(:,:) = 0._r8 
-   ! sd_2(:,:) = 0._r8 
-   ! qd_2(:,:) = 0._r8 
-   ! mc_2(:,:) = 0._r8 
-   ! qu_2(:,:) = 0._r8 
-   ! su_2(:,:) = 0._r8
-   ! qlg_2(:,:) = 0._r8 
-   ! cmeg_2(:,:) = 0._r8 
-   ! pflxg_2(:,:) = 0._r8 
-   ! evpg_2(:,:) = 0._r8 
-   ! cug_2(:,:) = 0._r8 
-   ! rprdg_2(:,:) = 0._r8
-   ! maxg_2(:) = 2
-   ! lelg_2(:) = 2
-   ! jt_2(:) = 2
-   ! jlcl_2(:) = 2
-   ! j0_2(:) = 2
-   ! jd_2(:) = 2
-
-
 
 !call the closure on the two convective regions to find the base mass fluxes in each
 
@@ -888,8 +853,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
 !
 ! limit cloud base mass flux to theoretical upper bound.
 !
-   ! mb_2(:) = 0._r8 !debug
-
    do i=1,lengath
       mumax_1(i) = 0
       mumax_2(i) = 0
@@ -904,18 +867,12 @@ subroutine zm_convr(lchnk   ,ncol    , &
    do i=1,lengath
       if (mumax_1(i) > 0._r8) then
          mb_1(i) = min(mb_1(i),0.5_r8/(delt*mumax_1(i)))
-         ! if (0.5_r8/(delt*mumax_1(i)) < mb_1(i)) then
-         !    write(iulog,*) "i:", i, "mb_1:", mb_1(i), "cap:",  0.5_r8/(delt*mumax_1(i))
-         ! end if
       else
          mb_1(i) = 0._r8
       endif
 
       if (mumax_2(i) > 0._r8) then
          mb_2(i) = min(mb_2(i),0.5_r8/(delt*mumax_2(i)))
-         ! if (0.5_r8/(delt*mumax_2(i)) < mb_2(i)) then
-         !    write(iulog,*) "i:", i, "mb_2:", mb_2(i), "cap:",  0.5_r8/(delt*mumax_2(i))
-         ! end if
       else
          mb_2(i) = 0._r8
       endif
@@ -971,21 +928,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
                  cpres   ,rl      ,msg     ,          &
                  dlg_1   ,evpg_1  ,cug_1   )
 
-   ! do k = msg + 1,pver
-   !    do i = 1,lengath
-   !       if (q(ideep(i),k) + 2._r8*delt*dqdt_1(i,k) > 0.7_r8) then
-   !          write(iulog,*) "After q1q2_pjr_1. lchnk:", lchnk, "i:", i, "k:", k
-   !          write(iulog,*) "New q:", (q(ideep(i),k) + 2._r8*delt*dqdt_1(i,k)),"dqdt:", dqdt_1(i,k)
-   !          write(iulog,*) "qhat:", qhat(i,:)
-   !          write(iulog,*) "evp:", evpg_1(i,:)
-   !          write(iulog,*) "cug:", cug_1(i,:)
-   !          write(iulog,*) "mu:", mu_1(i,:)
-   !          write(iulog,*) "qu:", qu_1(i,:)
-   !          write(iulog,*) "md:", md_1(i,:)
-   !          write(iulog,*) "qd:", qd_1(i,:)
-   !       end if
-   !    end do
-   ! end do
 
 
    call q1q2_pjr(lchnk   , &
@@ -998,25 +940,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
 !
 ! merge upper and lower convective band variables
 !
-   ! dqdt_2(:,:) = 0._r8 !debug
-   ! dsdt_2(:,:) = 0._r8
-   ! dlg_2(:,:) = 0._r8
-
-   ! do k = msg + 1,pver
-   !    do i = 1,lengath
-   !       if (q(ideep(i),k) + 2._r8*delt*dqdt_2(i,k) > 0.7_r8) then
-   !          write(iulog,*) "After q1q2_pjr_2. lchnk:", lchnk, "i:", i, "k:", k
-   !          write(iulog,*) "New q:", (q(ideep(i),k) + 2._r8*delt*dqdt_2(i,k)),"dqdt:", dqdt_2(i,k)
-   !          write(iulog,*) "qhat:", qhat(i,:)
-   !          write(iulog,*) "evp:", evpg_2(i,:)
-   !          write(iulog,*) "cug:", cug_2(i,:)
-   !          write(iulog,*) "mu:", mu_2(i,:)
-   !          write(iulog,*) "qu:", qu_2(i,:)
-   !          write(iulog,*) "md:", md_2(i,:)
-   !          write(iulog,*) "qd:", qd_2(i,:)
-   !       end if
-   !    end do
-   ! end do
 
    do k = msg + 1,pver
          do i = 1,lengath
@@ -1044,78 +967,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
 !
 ! gather back temperature and mixing ratio.
 !
-   ! if (lchnk==122) write(iulog,*) "dqdt:", dqdt(1,:), "dsdt:", dsdt(1,:)
-   ! if (maxval(dsdt(i,:))>0.01_r8) then
-
-
-   do ii = msg + 1,pver
-      do i = 1,lengath
-         if (dsdt_1(i,ii) /=dsdt_1(i,ii)) then
-            do k = maxg_1(i), jt_1(i), -1
-               write(iulog,*) " "
-               write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k, "dsdt:", dsdt(i,k), "old s:", sg(i,k), "new s:", sg(i,k)+1800._r8*dsdt(i,k)
-               write(iulog,*) "*** ZM_CONV: q1q2_pjr. dsdt:", dsdt(i,k), "dqdt:", dqdt(i,k), "dl:", dlg(i,k)
-               write(iulog,*) "*** Going up column. mu:", mu(i,k), "md:", md(i,k), "dp:", dp(i,k)
-               write(iulog,*) "*** Going up column, env properties. shat:", shat(i,k), "qhat:", qhat(i,k), "su:", su(i,k), "sd", sd(i,k)
-               write(iulog,*) "*** Going up column. updraft properties. su", su(i,k), "qu:", qu(i,k)
-               write(iulog,*) "*** Going up column. downdraft properties. sd", sd(i,k), "qd:", qd(i,k)
-               write(iulog,*) "*** Going up column. emc:", evpg(i,k)-cug(i,k), "latent heat:", -rl/cpres*(evpg(i,k)-cug(i,k))
-               write(iulog,*) "updraft s leaving level:", mu(i,k)*(su(i,k)-shat(i,k)), "downdraft s joining level:", md(i,k)*(sd(i,k)-shat(i,k))
-               write(iulog,*) "updraft q leaving level:", mu(i,k)*(qu(i,k)-qhat(i,k)), "downdraft q joining level:", md(i,k)*(qd(i,k)-qhat(i,k))
-            end do
-         end if
-         if (dsdt_2(i,ii) /=dsdt_2(i,ii)) then
-            do k = maxg_2(i), jt_2(i), -1
-               write(iulog,*) " "
-               write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k, "dsdt:", dsdt(i,k), "old s:", sg(i,k), "new s:", sg(i,k)+1800._r8*dsdt(i,k)
-               write(iulog,*) "*** ZM_CONV: q1q2_pjr. dsdt:", dsdt(i,k), "dqdt:", dqdt(i,k), "dl:", dlg(i,k)
-               write(iulog,*) "*** Going up column. mu:", mu(i,k), "md:", md(i,k), "dp:", dp(i,k)
-               write(iulog,*) "*** Going up column, env properties. shat:", shat(i,k), "qhat:", qhat(i,k), "su:", su(i,k), "sd", sd(i,k)
-               write(iulog,*) "*** Going up column. updraft properties. su", su(i,k), "qu:", qu(i,k)
-               write(iulog,*) "*** Going up column. downdraft properties. sd", sd(i,k), "qd:", qd(i,k)
-               write(iulog,*) "*** Going up column. emc:", evpg(i,k)-cug(i,k), "latent heat:", -rl/cpres*(evpg(i,k)-cug(i,k))
-               write(iulog,*) "updraft s leaving level:", mu(i,k)*(su(i,k)-shat(i,k)), "downdraft s joining level:", md(i,k)*(sd(i,k)-shat(i,k))
-               write(iulog,*) "updraft q leaving level:", mu(i,k)*(qu(i,k)-qhat(i,k)), "downdraft q joining level:", md(i,k)*(qd(i,k)-qhat(i,k))
-            end do
-         end if
-      end do
-   end do
-
-   ! if (lchnk==60 .and. i==8) then
-   ! do i = 1, lengath
-   !    write(iulog,*) " "
-   !    write(iulog,*) " "
-   !    write(iulog,*) "*** ZM_CONV: q1q2_pjr. At lchnk:", lchnk, "i: ", i
-   !    ! write(iulog,*) "*** ZM_CONV: q1q2_pjr. mx:", mx_1(i), "jt:", jt_1(i)
-   !    do k = maxg_1(i), jt_1(i), -1
-   !       write(iulog,*) " "
-   !       write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k, "dsdt:", dsdt(i,k), "old s:", sg(i,k), "new s:", sg(i,k)+1800._r8*dsdt(i,k)
-   !       ! write(iulog,*) "*** ZM_CONV: q1q2_pjr. dsdt:", dsdt(10,k), "dqdt:", dqdt(10,k), "dl:", dlg(10,k)
-   !       ! write(iulog,*) "*** Going up column. mu:", mu(10,k), "md:", md(10,k), "dp:", dp(10,k)
-   !       ! write(iulog,*) "*** Going up column, env properties. shat:", shat(10,k), "qhat:", qhat(10,k), "su:", su(10,k), "sd", sd(10,k)
-   !       ! write(iulog,*) "*** Going up column. updraft properties. su", su(10,k), "qu:", qu(10,k)
-   !       ! write(iulog,*) "*** Going up column. downdraft properties. sd", sd(10,k), "qd:", qd(10,k)
-   !       ! write(iulog,*) "*** Going up column. emc:", evpg(10,k)-cug(10,k), "latent heat:", -rl/cpres*(evpg(10,k)-cug(10,k))
-   !       ! write(iulog,*) "updraft s leaving level:", mu(10,k)*(su(10,0)-shat(10,k)), "downdraft s joining level:", md(10,k)*(sd(10,k)-shat(10,k))
-   !       ! write(iulog,*) "updraft q leaving level:", mu(10,k)*(qu(10,k)-qhat(10,k)), "downdraft q joining level:", md(10,k)*(qd(10,k)-qhat(10,k))
-   !    end do
-   !    ! write(iulog,*) " "
-   ! ! end if
-   ! end do
-   ! do i = 1, lengath
-   !    write(iulog,*) " "
-   !    write(iulog,*) " "
-   !    write(iulog,*) "*** ZM_CONV: q1q2_pjr. At lchnk:", lchnk, "i: ", i
-   !    ! write(iulog,*) "*** ZM_CONV: q1q2_pjr. mx:", mx_2(i), "jt:", jt_2(i)
-   !    do k = maxg_2(i), jt_2(i), -1
-   !       write(iulog,*) " "
-   !       write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k, "dsdt:", dsdt(i,k), "old s:", sg(i,k), "new s:", sg(i,k)+1800._r8*dsdt(i,k)
-   !    end do
-   !    ! write(iulog,*) " "
-   ! ! end if
-   ! end do
-
-
    do k = msg + 1,pver
 !DIR$ CONCURRENT
       do i = 1,lengath
@@ -1135,47 +986,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
          pflx(ideep(i),k) = pflxg(i,k)
          ql  (ideep(i),k) = qlg  (i,k)
 
-         ! if (lchnk==56) then
-         !    write(iulog,*) "lchnk:", lchnk, "i:", i, "k:", k, "heat:", dsdt (i,k)*cpres
-         !    ! write(iulog,*) "mcon:", mc(i,k), "heat:", dsdt (i,k)*cpres, "qtnd:", dqdt(i,k)
-         !    ! write(iulog,*) " "
-         ! end if
-         ! if (mc(i,k)>max_mc) then
-         !    max_mc = mc(i,k)
-         !    max_mc_i = i
-         !    max_mc_k = k
-         ! end if
-         ! if (2._r8*delt*dqdt(i,k) > 0.1_r8) then
-         !    ! write(iulog,*) "lchnk:", lchnk, "i:", i, "k:", k, "dq:",2._r8*delt*dqdt(i,k)
-         !    write(iulog,*) "*** ZM_CONV: q1q2_pjr. At lchnk:", lchnk, "i: ", i, "k:", k
-         !    write(iulog,*) "*** ZM_CONV: q1q2_pjr. mx_1:", maxg_1(i), "jt_1:", jt_1(i), "mx_2:", maxg_2(i), "jt_2:", jt_2(i)
-         !    do y = maxg_1(i), jt_1(i), -1
-         !       write(iulog,*) " "
-         !       ! write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k, "dsdt:", dsdt(i,k), "old s:", sg(i,k), "new s:", sg(i,k)+1800._r8*dsdt(i,k)
-         !       write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", y, "dsdt:", dsdt(i,y), "dqdt:", dqdt(i,y), "dl:", dlg(i,y)
-         !       write(iulog,*) "*** Going up column. mu:", mu(i,y), "md:", md(i,y), "dp:", dp(i,y)
-         !       write(iulog,*) "*** Going up column, env properties. shat:", shat(i,y), "qhat:", qhat(i,y), "su:", su_1(i,y), "sd", sd(i,y)
-         !       write(iulog,*) "*** Going up column. updraft properties. su", su_1(i,y), "qu:", qu_1(i,y)
-         !       write(iulog,*) "*** Going up column. downdraft properties. sd", sd(i,y), "qd:", qd(i,y)
-         !       write(iulog,*) "*** Going up column. emc:", evpg(i,y)-cug(i,y), "latent heat:", -rl/cpres*(evpg(i,y)-cug(i,y))
-         !       write(iulog,*) "updraft s leaving level:", mu(i,y)*(su_1(i,y)-shat(i,y)), "downdraft s joining level:", md(i,y)*(sd(i,y)-shat(i,y))
-         !       write(iulog,*) "updraft q leaving level:", mu(i,y)*(qu_1(i,y)-qhat(i,y)), "downdraft q joining level:", md(i,y)*(qd(i,y)-qhat(i,y))
-         !    end do
-         !    do y = maxg_2(i), jt_2(i), -1
-         !       write(iulog,*) " "
-         !       ! write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k, "dsdt:", dsdt(i,k), "old s:", sg(i,k), "new s:", sg(i,k)+1800._r8*dsdt(i,k)
-         !       write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", y, "dsdt:", dsdt(i,y), "dqdt:", dqdt(i,y), "dl:", dlg(i,y)
-         !       write(iulog,*) "*** Going up column. mu:", mu(i,y), "md:", md(i,y), "dp:", dp(i,y)
-         !       write(iulog,*) "*** Going up column, env properties. shat:", shat(i,y), "qhat:", qhat(i,y), "su:", su_2(i,y), "sd", sd(i,y)
-         !       write(iulog,*) "*** Going up column. updraft properties. su", su_2(i,y), "qu:", qu_2(i,y)
-         !       write(iulog,*) "*** Going up column. downdraft properties. sd", sd(i,y), "qd:", qd(i,y)
-         !       write(iulog,*) "*** Going up column. emc:", evpg(i,y)-cug(i,y), "latent heat:", -rl/cpres*(evpg(i,y)-cug(i,y))
-         !       write(iulog,*) "updraft s leaving level:", mu(i,y)*(su_2(i,y)-shat(i,y)), "downdraft s joining level:", md(i,y)*(sd(i,y)-shat(i,y))
-         !       write(iulog,*) "updraft q leaving level:", mu(i,y)*(qu_2(i,y)-qhat(i,y)), "downdraft q joining level:", md(i,y)*(qd(i,y)-qhat(i,y))
-         !    end do
-         !    write(iulog,*) " "
-         ! end if
-
          if (dsdt(i,k)*cpres < max_dsdt) then
             max_dsdt = dsdt(i,k)*cpres
             max_dsdt_i = i
@@ -1189,66 +999,6 @@ subroutine zm_convr(lchnk   ,ncol    , &
 
       end do
    end do
-
-   ! do i=1,ncol
-   !    if (i==1) then
-   !       write(iulog,*) " "
-   !       write(iulog,*) "lchnk:", lchnk, "i:", i, "ZM Deep Convection"
-   !       do k=pver,25, -1
-   !          write(iulog,*) "k:", k, "old s:", s(i,k), "new s:", s(i,k)+heat(i,k)*2._r8*delt/cpres, "change:", heat(i,k)*2._r8*delt/cpres
-   !       end do
-   !    end if
-   ! end do
-
-   ! do i=1,ncol
-   ! if (i==1) then
-   !    write(iulog,*) "*** ZM_CONV: q1q2_pjr. At lchnk:", lchnk, "i: ", i
-   !    write(iulog,*) "*** ZM_CONV: q1q2_pjr. mx_1:", maxg_1(i), "jt_1:", jt_1(i), "mx_2:", maxg_2(i), "jt_2:", jt_2(i)
-   !    do y = maxg_1(i), jt_1(i), -1
-   !       write(iulog,*) " "
-   !       ! write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k, "dsdt:", dsdt(i,k), "old s:", sg(i,k), "new s:", sg(i,k)+1800._r8*dsdt(i,k)
-   !       write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", y, "dsdt:", dsdt(i,y), "dqdt:", dqdt(i,y), "dl:", dlg(i,y)
-   !       write(iulog,*) "*** Going up column. mu:", mu(i,y), "md:", md(i,y), "dp:", dp(i,y)
-   !       write(iulog,*) "*** Going up column, env properties. shat:", shat(i,y), "qhat:", qhat(i,y), "su:", su_1(i,y), "sd", sd(i,y)
-   !       write(iulog,*) "*** Going up column. updraft properties. su", su_1(i,y), "qu:", qu_1(i,y)
-   !       write(iulog,*) "*** Going up column. downdraft properties. sd", sd(i,y), "qd:", qd(i,y)
-   !       write(iulog,*) "*** Going up column. emc:", evpg(i,y)-cug(i,y), "latent heat:", -rl/cpres*(evpg(i,y)-cug(i,y))
-   !       write(iulog,*) "updraft s leaving level:", mu(i,y)*(su_1(i,y)-shat(i,y)), "downdraft s joining level:", md(i,y)*(sd(i,y)-shat(i,y))
-   !       write(iulog,*) "updraft q leaving level:", mu(i,y)*(qu_1(i,y)-qhat(i,y)), "downdraft q joining level:", md(i,y)*(qd(i,y)-qhat(i,y))
-   !    end do
-   !    do y = maxg_2(i), jt_2(i), -1
-   !       write(iulog,*) " "
-   !       ! write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k, "dsdt:", dsdt(i,k), "old s:", sg(i,k), "new s:", sg(i,k)+1800._r8*dsdt(i,k)
-   !       write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", y, "dsdt:", dsdt(i,y), "dqdt:", dqdt(i,y), "dl:", dlg(i,y)
-   !       write(iulog,*) "*** Going up column. mu:", mu(i,y), "md:", md(i,y), "dp:", dp(i,y)
-   !       write(iulog,*) "*** Going up column, env properties. shat:", shat(i,y), "qhat:", qhat(i,y), "su:", su_2(i,y), "sd", sd(i,y)
-   !       write(iulog,*) "*** Going up column. updraft properties. su", su_2(i,y), "qu:", qu_2(i,y)
-   !       write(iulog,*) "*** Going up column. downdraft properties. sd", sd(i,y), "qd:", qd(i,y)
-   !       write(iulog,*) "*** Going up column. emc:", evpg(i,y)-cug(i,y), "latent heat:", -rl/cpres*(evpg(i,y)-cug(i,y))
-   !       write(iulog,*) "updraft s leaving level:", mu(i,y)*(su_2(i,y)-shat(i,y)), "downdraft s joining level:", md(i,y)*(sd(i,y)-shat(i,y))
-   !       write(iulog,*) "updraft q leaving level:", mu(i,y)*(qu_2(i,y)-qhat(i,y)), "downdraft q joining level:", md(i,y)*(qd(i,y)-qhat(i,y))
-   !    end do
-   ! end if
-   ! end do
-
-!if (lchnk==33) then
-! write(iulog,*) "lchnk:", lchnk
-! write(iulog,*) "max mc:", maxval(mc(1:lengath, :)), "at loc:", maxloc(mc(1:lengath, :))
-! write(iulog,*) "max dsdt:", maxval(dsdt(1:lengath, :))*cpres, "at loc:", maxloc(dsdt(1:lengath, :))
-! write(iulog,*) "min dsdt:", minval(dsdt(1:lengath, :))*cpres, "at loc:", minloc(dsdt(1:lengath, :))
-! write(iulog,*) "max dqdt:", maxval(dqdt(1:lengath, :)), "at loc:", maxloc(dqdt(1:lengath, :))
-! write(iulog,*) "min dqdt:", minval(dqdt(1:lengath, :)), "at loc:", minloc(dqdt(1:lengath, :))
-! write(iulog,*) " "
-!endif
-! write(iulog,*) "max mc:", max_mc, "at i:", max_mc_i, "k:", max_mc_k
-! write(iulog,*) "min dsdt:", max_dsdt, "at i:", max_dsdt_i, "k:", max_dsdt_k
-! write(iulog,*) "min dqdt:", max_dqdt, "at i:", max_dqdt_i, "k:", max_dqdt_k
-! write(iulog,*) " "
-! if (maxval(heat_2)>100._r8)  write(iulog,*) "lchnk:", lchnk, "max dsdt:", maxval(heat_2), "at loc:", maxloc(heat_2)
-! if (minval(heat_2)<-100._r8) write(iulog,*) "lchnk:", lchnk, "min dsdt:", minval(heat_2), "at loc:", minloc(heat_2) !, "dsdt:", heat_2(13,:)
-! if (maxval(qtnd_2)>1._r8)  write(iulog,*) "lchnk:", lchnk, "max dqdt:", maxval(qtnd_2), "at loc:", maxloc(qtnd_2) !, "dqdt:", qtnd_2(13,:)
-! if (minval(qtnd_2)<-1._r8) write(iulog,*) "lchnk:", lchnk, "min dqdt:", minval(qtnd_2), "at loc:", minloc(qtnd_2)
-! write(iulog,*) " "
 !
 !DIR$ CONCURRENT
    do i = 1,lengath
@@ -1585,7 +1335,8 @@ subroutine convtran(lchnk   , &
 
       if (mx_2(i) == 2) then !left at default value, no upper convective region
          kbm = min(kbm,mx_1(i))
-      else if (mx_1(i) == 2) then !no lower convective region (rare case?)
+      else if (mx_1(i) == 2) then 
+      !no lower convective region (rare case? would result from buoyan_dilute assessing no CAPE in marginally unstable lower region)
          kbm = min(kbm,mx_2(i))
       else
          kbm = min(kbm,min(mx_1(i),mx_2(i)))
@@ -2826,21 +2577,9 @@ subroutine cldprp(lchnk   , &
          eta_t_detrain(i,k) = eta_detrain(i,k) + (q(i,mx(i))-qsat)*(cpliq*log(tp/tfreez)-eta_detrain(i,k))  !rough measure of entropy contribution from existing precipitation
          call entropy(t(i,k),p(i,k),q(i,k), eta(i,k))
 
-         ! if (i==1) then
-         !    write(iulog,*) "i:", i, "k:", k, "s:", s(i,k)
-         !    write(iulog,*) "eta:", eta(i,k), "eta_det:", eta_detrain(i,k), "eta_t_det:", eta_t_detrain(i,k)
-         !    write(iulog,*) "qmx:", q(i,mx(i)), "q:", q(i,k), "q_det:", qsat, "t:", t(i,k), "t_det:", tp
-         ! end if
          
          eta_u(i,k) = eta(i,k)
          eta_d(i,k) = eta(i,k)
-
-         ! if (i==1) then
-         !    write(iulog,*) " "
-         !   write(iulog,*) "*** CLDPRP: detraining plume properties. local P:", p(i,k), "T: ", t(i,k), "Q: ", q(i,k), "k:", k
-         !   write(iulog,*) "*** CLDPRP. T_detrain: ", tp, "Q_detrain: ", qsat, "Local h: ", hmn(i,k), "h_detrain: ", h_detrain(i,k)
-         !   write(iulog,*) "*** CLDPRP. s_detrain: ", s_detrain(i,k), "local eta: ", eta(i,k), ", eta_detrain: ", eta_detrain(i,k), "modified eta_t_detrain: ", eta_t_detrain(i,k)
-         ! end if
 
          if ((lcl_est(i) < mx(i) - 10) .and. (k > lcl_est(i) + 3)) then  !we are in a regime where we want to pick the gas entropy
             call entropy_gas(t(i,k),p(i,k),q(i,k),etag(i,k))
@@ -3028,25 +2767,9 @@ subroutine cldprp(lchnk   , &
                   ftemp(i)**3 + (-5._r8*k1(i,k)*i2(i,k)*i3(i,k)+ &
                   5._r8*i2(i,k)**3+k1(i,k)**2*i4(i,k))/ &
                   k1(i,k)**3*ftemp(i)**4
-            ! if (i==1) then
-            !    write(iulog,*) " "
-            !    write(iulog,*) "lchnk:", lchnk, "i:", i, "k:", k, "s:", s(i,k)
-            !    write(iulog,*) "expnum:", expnum(i), "ftemp:", ftemp(i), "f:", f(i,k), "max entrainment:", max_entrainment(i)
-            !    write(iulog,*) "base eta:", eta(i,mx(i)), "level eta:", eta(i,k), "detraining eta_t:", eta_t_detrain(i,k)
-            !    write(iulog,*) "k1:", k1(i,k), "i2:", i2(i,k), "i3:", i3(i,k), "i4:", i4(i,k)
-            !    write(iulog,*) "2nd coeff:", i2(i,k)/k1(i,k), "3rd coeff:", (2._r8*i2(i,k)**2-k1(i,k)*i3(i,k))/k1(i,k)**2, & 
-            !    "4th coeff:", (-5._r8*k1(i,k)*i2(i,k)*i3(i,k)+ 5._r8*i2(i,k)**3+k1(i,k)**2*i4(i,k))/k1(i,k)**3
-            !    write(iulog,*) "1st cont:", ftemp(i), "2nd cont:", i2(i,k)/k1(i,k)*ftemp(i)**2, "3rd cont:", (2._r8*i2(i,k)**2-k1(i,k)*i3(i,k))/k1(i,k)**2 *ftemp(i)**3, & 
-            !    "4th cont:", (-5._r8*k1(i,k)*i2(i,k)*i3(i,k)+ 5._r8*i2(i,k)**3+k1(i,k)**2*i4(i,k))/k1(i,k)**3*ftemp(i)**4
-            ! end if
             f(i,k) = max(f(i,k),0._r8)
             f(i,k) = min(f(i,k),max_entrainment(i))  !can divide by 2 here
          end if
-         ! if (i==1) then
-         !    write(iulog,*) " "
-         !    write(iulog,*) "k:", k, "expdif:", expdif(i), "expnum:", expnum(i), "ftemp:", ftemp(i), "f:", f(i,k)
-         !    write(iulog,*) "base eta:", eta(i,mx(i)), "level eta:", eta(i,k), "detraining eta_t:", eta_t_detrain(i,k)
-         ! end if
 
          if ((lcl_est(i) < mx(i) - 10) .and. (k > lcl_est(i) + 3)) then  !we are in a regime where we want to pick the gas entropy
             ! if we are in the regime to use gas entropy then provide a new lambda
@@ -3058,17 +2781,6 @@ subroutine cldprp(lchnk   , &
                      ftemp(i)**3 + (-5._r8*k1_g(i,k)*i2_g(i,k)*i3_g(i,k)+ &
                      5._r8*i2_g(i,k)**3+k1_g(i,k)**2*i4_g(i,k))/ &
                      k1_g(i,k)**3*ftemp(i)**4
-                  ! if (i==1) then
-                  !    write(iulog,*) " "
-                  !    write(iulog,*) "GAS ENTROPY: lchnk:", lchnk, "i:", i, "k:", k, "s:", s(i,k)
-                  !    write(iulog,*) "expnum:", expnum_g(i), "ftemp:", ftemp(i), "f:", f(i,k), "max entrainment:", max_entrainment(i)
-                  !    write(iulog,*) "base eta:", etag(i,mx(i)), "level eta:", etag(i,k), "detraining eta_t:", etag_t_detrain(i,k)
-                  !    write(iulog,*) "k1:", k1_g(i,k), "i2:", i2_g(i,k), "i3:", i3_g(i,k), "i4:", i4_g(i,k)
-                  !    write(iulog,*) "2nd coeff:", i2_g(i,k)/k1_g(i,k), "3rd coeff:", (2._r8*i2_g(i,k)**2-k1_g(i,k)*i3_g(i,k))/k1_g(i,k)**2, & 
-                  !    "4th coeff:", (-5._r8*k1_g(i,k)*i2_g(i,k)*i3_g(i,k)+ 5._r8*i2_g(i,k)**3+k1_g(i,k)**2*i4_g(i,k))/k1_g(i,k)**3
-                  !    write(iulog,*) "1st cont:", ftemp(i), "2nd cont:", i2_g(i,k)/k1_g(i,k)*ftemp(i)**2, "3rd cont:", (2._r8*i2_g(i,k)**2-k1_g(i,k)*i3_g(i,k))/k1_g(i,k)**2 *ftemp(i)**3, & 
-                  !    "4th cont:", (-5._r8*k1_g(i,k)*i2_g(i,k)*i3_g(i,k)+ 5._r8*i2_g(i,k)**3+k1_g(i,k)**2*i4_g(i,k))/k1_g(i,k)**3*ftemp(i)**4
-                  ! end if
                f(i,k) = max(f(i,k),0._r8)
                f(i,k) = min(f(i,k),max_entrainment(i))  !can divide by 2 here
             end if
@@ -3113,25 +2825,6 @@ subroutine cldprp(lchnk   , &
       end if
    end do
 
-
-!do i = 1,il2g
-!   this_lat = get_rlat_p(lchnk,i)*57.296_r8
-!   this_lon = get_rlon_p(lchnk,i)*57.296_r8
-   !write(iulog,*) "*** ZM_CONV: Buoyan_dilute. lat: ", this_lat, "lon: ", this_lon
-   !if ((this_lat < -45._r8 .and. this_lat > -55._r8) .and. (this_lon < 15._r8 .and. this_lon > 5._r8)) then !region around substellar point
-!   if (cape(i) > 2500._r8) then
-!      write(iulog,*) " "
-!      write(iulog,*) " "
-!      write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk: ", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon
-!      write(iulog,*) "*** ZM_CONV: CLDPRP. jb: ", jb(i), "j0: ", j0(i), "jt: ", jt(i)
-!      write(iulog,*) " "
-!      do k = pver,1,-1
-!         write(iulog,*) "*** Going up column.  T: ", t(i,k), "P: ", p(i,k), "Q: ", q(i,k), "Z: ", z(i,k)
-!         write(iulog,*) "*** Going up column. eta: ", eta(i,k), "eta_detrain: ", eta_detrain(i,k), "eta_t_detrain: ", eta_t_detrain(i,k)
-!         write(iulog,*) "*** Going up column. f: ", f(i,k), "eps: ", eps(i,k)
-!      end do
-!   end if
-!end do
 
 !
    do i = 1,il2g
@@ -3178,16 +2871,6 @@ subroutine cldprp(lchnk   , &
                s_min(i) = s(i,k)
                ent_max(i) = eta(i,k)
                ent_min(i) = eta(i,k)
-               ! if (qu(i,k)>0.3_r8) then
-               !    write(iulog,*) " "
-               !    write(iulog,*) " "
-               !    write(iulog,*) "lchnk:", lchnk, "i:", i, "k:", K
-               !    write(iulog,*) "q:", q(i,k), "qu:", qu(i,k), "qhat:", qhat(i,k)
-               !    write(iulog,*) "s:", s(i,k), "su:", su(i,k), "shat:", shat(i,k), "tiedke_add:", tiedke_add
-               !    write(iulog,*) "pf:", pf(i,k), "eta_u:", eta_u(i,k)
-               !    write(iulog,*) " "
-               !    write(iulog,*) " "
-               ! end if
             
             else if ((k < jb(i) .and. k > lel(i)) .and. (.not. lcl_reached(i) .and. .not. plume_top_reached(i))) then !starting from the bottom, no precipitation
                !masses calculated without any mass loss, and assuming that the lcl is reached higher up
@@ -3238,7 +2921,6 @@ subroutine cldprp(lchnk   , &
                   qu(i,k) = q_min(i)
                end if
 
-
                cpmix = (1 - q_detrain(i,k))*cpres + q_detrain(i,k)*cpwv
                t_det = (cpres/cpmix)*s_detrain(i,k) - grav*z(i,k)/cpmix !calculate temperature of detraining material to find entropy
                call entropy(t_det, p(i,k),q_detrain(i,k), eta_detrain(i,k)) !updraft entropy at layer top
@@ -3247,45 +2929,16 @@ subroutine cldprp(lchnk   , &
                tu(i,k) = (cpres/cpmix)*su(i,k) - grav*zf(i,k)/cpmix !need to find tu at layer top to calculate if LCL reached at some point in layer
                call entropy(tu(i,k), pf(i,k),qu(i,k), eta_u(i,k)) !updraft entropy at layer top
 
-             
+            
                !check for saturation
                estu = c1*exp((c2* (tu(i,k)-tfreez))/ ((tu(i,k)-tfreez)+c3))
                call esat_buck(tu(i,k), estu)
 
                qstu = eps1*estu/ (pf(i,k) - estu*(1-eps1)) !need to change from estu to e
 
-               ! if (qu(i,k)<0._r8) then
-               !    write(iulog,*) " "
-               !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-               !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-               !    write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk:", lchnk, "i:", i, " lat:", this_lat, "lon:", this_lon, "k:", k
-               !    write(iulog,*) "*** ZM_CONV: CLDPRP. jb: ", jb(i), "j0: ", j0(i), "jt: ", jt(i)
-               !    write(iulog,*) "This level: T:", t(i,k), "P:", p(i,k), "Q:", q(i,k), "Z:", z(i,k), "h:", hmn(i,k), "s:", s(i,k), "eta:", eta(i,k)
-               !    write(iulog,*) "This level: h_detrain:", h_detrain(i,k), "s_detrain:", s_detrain(i,k), "q_detrain:", q_detrain(i,k)
-               !    write(iulog,*) "This level: mu:", mu(i,k), "eu:", eu(i,k), "du:", du(i,k), "dz:",dz(i,k)
-               !    write(iulog,*) "Plume mass: mbm:", mbm(i,k), "eps0:", eps0(i), "eps:", eps(i,k), "zuef:", zuef(i), "rmue:", rmue(i)
-               !    write(iulog,*) "This level: hu:", hu(i,k), "su:", su(i,k), "qu:", qu(i,k), "eta_u:", eta_u(i,k), "tu:", tu(i,k)
-               !    write(iulog,*) "This level: cpmix: ", cpmix, "qstu:", qstu, "eps1:", eps1
-               !    write(iulog,*) "Level below: mu:", mu(i,k+1), "hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1), "q:", q(i,k)
-               !    write(iulog,*) " "
-               ! end if
                
                if (qu(i,k) >= qstu) then
-
-                  ! if (qu(i,k)>1._r8) then
-                  !    write(iulog,*) " "
-                  !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-                  !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-                  !    write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk: ", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon, "k:", k
-                  !    write(iulog,*) "*** This level: T:", t(i,k), "P:", p(i,k), "Pf:", pf(i,k), "Q:", q(i,k), "Z:", z(i,k), "Zf:", zf(i,k)
-                  !    write(iulog,*) "*** This level: That:", that(i,k), "qhat:", qhat(i,k), "h:", hmn(i,k), "s:", s(i,k), "eta:", eta(i,k)
-                  !    write(iulog,*) "*** This level: h_det:", h_detrain(i,k), "s_det:", s_detrain(i,k), "q_det:", q_detrain(i,k), "eta_det", eta_detrain(i,k)
-                  !    write(iulog,*) "*** This level: mu:", mu(i,k), "eu:", eu(i,k), "du:", du(i,k), "dz:", dz(i,k)
-                  !    write(iulog,*) "Level below: mu:", mu(i,k+1), "hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1)
-                  !    write(iulog,*) "*** Dry convection estimates: hu:", hu(i,k), "su:", su(i,k), "qu:", qu(i,k), "eta_u:", eta_u(i,k), "tu:", tu(i,k), "qstu:", qstu, "estu:", estu
-                  ! end if
                   
-
                   jlcl(i) = k
                   lcl_reached(i) = .true.
                   !have to do layer again with correct supersaturation expressions
@@ -3318,28 +2971,9 @@ subroutine cldprp(lchnk   , &
                   ql(i,k) = qliq/ (1._r8+dz(i,k)*c0mask(i)) !reduced from cloud water conversion to rainwater
                   totpcp(i) = totpcp(i) + dz(i,k)*(cu(i,k)-du(i,k)*ql(i,k+1))
 
-!!$                  cpmix = (1 - qu(i,k))*cpres + qu(i,k)*cpwv
-!!$                  su(i,k) = tu + grav*zf(i,k)/cpres       !normalised by cpd
-!!$                  mass_scaling = (cpmix*tu + grav*zf(i,k))/cpres !!!!USED AS A DUMMY VARIABLE DELETE THIS LINE AFTER TESTING
-!!$                  write(iulog,*) "*** Moist convection pre mass scaling: eta_u:", eta_u(i,k), "tu:", tu, "qu:", qu(i,k), "qtot:", qtot, "cu:", cu(i,k), "su using cpd:", su(i,k), "su using cpmix:", mass_scaling
-
                   rprd(i,k) = c0mask(i)*mu(i,k)*ql(i,k)
                   mass_scaling = 1 / (1 - ql(i,k)*c0mask(i)*dz(i,k))
 
-                  ! if (qliq>1._r8) then
-                  !    write(iulog,*) " "
-                  !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-                  !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-                  !    write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk: ", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon, "k:", k
-                  !    write(iulog,*) "*** T:", t(i,k), "P:", p(i,k), "Q:", q(i,k), "Z:", z(i,k),  "s:", s(i,k), "eta:", eta(i,k)
-                  !    write(iulog,*) "*** This level: That:", that(i,k), "Pf:", pf(i,k),"qhat:", qhat(i,k),"Zf:", zf(i,k)
-                  !    write(iulog,*) "*** This level: h_det:", h_detrain(i,k), "s_det:", s_detrain(i,k), "q_det:", q_detrain(i,k), "eta_det", eta_detrain(i,k)
-                  !    write(iulog,*) "*** This level: mu:", mu(i,k), "eu:", eu(i,k), "du:", du(i,k), "dz:", dz(i,k)
-                  !    write(iulog,*) "qu:", qu(i,k), "qstu:", qstu, "qtot:", qtot, "tu:", tu(i,k), "eta_u:", eta_u(i,k)
-                  !    write(iulog,*) "qliq:", qliq, "ql_in", ql_in, "ql:", ql(i,k), "rprd:", rprd(i,k), "Mstar:", mass_scaling
-                  !    write(iulog,*) "Level below: mu:", mu(i,k+1), "hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1)!, "q:", q(i,k)
-                  !    write(iulog,*) " "
-                  ! end if
 
                   ql(i,k) = ql(i,k) * mass_scaling
                   qu(i,k) = qu(i,k) * mass_scaling  !implictly qd is also updated here
@@ -3349,25 +2983,6 @@ subroutine cldprp(lchnk   , &
                   su(i,k) = (cpmix*tu(i,k) + grav*zf(i,k))/cpres       !normalised by cpd
                   hu(i,k) = ((1 - (qu(i,k)+ql(i,k)))*cpres + (qu(i,k)+ql(i,k))*cpliq)*tu(i,k) + grav*zf(i,k) + rl*qu(i,k)
 
-!!$                  write(iulog,*) "*** Moist convection post mass scaling: mass_scaling:", mass_scaling ,"eta_u:", eta_u(i,k), "qtot:", qtot, "qu:", qu(i,k), "su:", su(i,k), "hu:", hu(i,k)
-!!$                  write(iulog,*) "*** cpmix:", cpmix, "tu:", tu, "grav:", grav, "zf:", zf(i,k), "cpres:", cpres, "cp:", cp, "rl:", rl, "qu:", qu(i,k), "su:", su(i,k), "hu:", hu(i,k)
-!!$                  write(iulog,*) " "
-                  ! if (qu(i,k)<0._r8) then
-                  !    write(iulog,*) " "
-                  !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-                  !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-                  !    write(iulog,*) "*** T:", t(i,k), "P:", p(i,k), "Pf:", pf(i,k), "Q:", q(i,k), "Z:", z(i,k), "Zf:", zf(i,k)
-                  !    write(iulog,*) "*** This level: That:", that(i,k), "qhat:", qhat(i,k), "h:", hmn(i,k), "s:", s(i,k), "eta:", eta(i,k)
-                  !    write(iulog,*) "*** This level: h_det:", h_detrain(i,k), "s_det:", s_detrain(i,k), "q_det:", q_detrain(i,k), "eta_det", eta_detrain(i,k)
-                  !    write(iulog,*) "*** This level: mu:", mu(i,k), "eu:", eu(i,k), "du:", du(i,k), "dz:", dz(i,k)
-                  !    ! write(iulog,*) "*** Dry convection estimates: hu:", hu(i,k), "su:", su(i,k), "qu:", qu(i,k), "eta_u:", eta_u(i,k), "tu:", tu(i,k), "qstu:", qstu, "estu:", estu
-                  !    write(iulog,*) "qu:", qu(i,k), "qstu:", qstu, "tu:", tu(i,k), "eta_u:", eta_u(i,k)
-                  !    ! write(iulog,*) "qhat:", qhat(i,k), "that:", that(i,k)
-                  !    write(iulog,*) "cu:", cu(i,k), "qliq:", qliq, "ql_in", ql_in, "ql:", ql(i,k) !"mu:", mu(i,k), "dz:", dz(i,k)
-                  !    ! write(iulog,*) "i:", i, "k:", k, "pcp contribution:", dz(i,k)*(cu(i,k)-du(i,k)*ql(i,k+1)), "dz:", dz(i,k), "cu:", cu(i,k),"du:", du(i,k), "ql:", ql(i,k+1)
-                  !    write(iulog,*) "Level below: mu:", mu(i,k+1), "hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1)!, "q:", q(i,k)
-                  !    write(iulog,*) " "
-                  ! end if
                   !update mu
                   mbm(i,k) = mbm(i,k+1) * (1 - ql(i,k)*c0mask(i)*dz(i,k))
                   mu(i,k) = (mbm(i,k)/eps0(i))* (exp(eps(i,k)*zuef(i))-1._r8)/zuef(i)
@@ -3381,26 +2996,6 @@ subroutine cldprp(lchnk   , &
                tpv(i,k) = tu(i,k)*(1 - mu_red*qu(i,k))
     
                if ((((tv(i,k) > (tpv(i,k)+tiedke_add)) .and. (tv(i,k+1) < (tpv(i,k+1)+tiedke_add))) .or. mu(i,k)<0.01_r8) .and. k<=jb(i)-2) then !plume as a whole not buoyant or too small
-
-                  !if (i==5 .and. lchnk==33) then
-                  ! write(iulog,*) " "
-                  ! this_lat = get_rlat_p(lchnk,i)*57.296_r8
-                  ! this_lon = get_rlon_p(lchnk,i)*57.296_r8
-                  ! write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk: ", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon
-                  ! write(iulog,*) "*** ZM_CONV: CLDPRP. lel:", lel(i), "jt: ", jt(i)
-                  ! write(iulog,*) "*** ZM_CONV: plume detraining below or at LCL. tv: ", tv(i,k), "tpv: ", tpv(i,k), "mu:", mu(i,k), "k: ", k
-                  ! !write(iulog,*) "*** ZM_CONV: plume detraining. tv: ", tv, "tpv: ", tpv, "k: ", k
-                  ! !write(iulog,*) "*** ZM_CONV: plume detraining. tp: ", tu, "qp: ", qu(i,k)
-                  ! !write(iulog,*) "*** ZM_CONV: plume detraining. t: ", t(i,k), "q: ", q(i,k)
-                  ! write(iulog,*) "*** ZM_CONV: This level: That:", that(i,k), "Pf:", pf(i,k), "Qhat:", qhat(i,k), "hsthat:", hsthat(i,k), "shat:", shat(i,k), "eta:", eta(i,k)
-                  ! !write(iulog,*) "*** ZM_CONV: This level: mu:", mu(i,k), "eu:", eu(i,k), "du:", du(i,k)
-                  ! write(iulog,*) "*** ZM_CONV: This level: hu:", hu(i,k), "su:", su(i,k), "qu:", qu(i,k), "eta_u:", eta_u(i,k), "tu:", tu(i,k)
-                  ! !write(iulog,*) "*** ZM_CONV: This level: h_det:", h_detrain(i,k), "s_det:", s_detrain(i,k), "q_det:", q_detrain(i,k), "eta_det", eta_detrain(i,k)
-                  ! write(iulog,*) "*** ZM_CONV: Level below tv:", tv(i,k+1), "tpv:", tpv(i,k+1)
-                  ! write(iulog,*) "*** ZM_CONV: Level below: That:", that(i,k+1), "Pf:", pf(i,k+1), "Qhat:", qhat(i,k+1), "hsthat:", hsthat(i,k+1), "shat:", shat(i,k+1), "eta:", eta(i,k+1)
-                  ! write(iulog,*) "*** ZM_CONV: Level below: hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1), "tu:", tu(i,k+1)
-                  ! write(iulog,*) " "
-                  !end if
 
                   jt(i) = k ! I think - maybe leave at k, but plume is loses buoyancy somewhere between this level and the last
                   plume_top_reached(i) = .true.
@@ -3483,23 +3078,6 @@ subroutine cldprp(lchnk   , &
                rcall=3._r8
                Tfg=t(i,k)
                call ientropy(rcall,i,lchnk,eta_u(i,k),pf(i,k),qtot,tu(i,k),qsat,Tfg,qv_out,qliq)
-   
-               ! if (qliq>1._r8) then
-               !    write(iulog,*) " "
-               !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-               !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-               !    write(iulog,*) "*** ZM_CONV: Above LCL. At lchnk: ", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon, "k:", k
-               !    write(iulog,*) "*** T:", t(i,k), "P:", p(i,k), "Pf:", pf(i,k), "Q:", q(i,k), "Z:", z(i,k), "Zf:", zf(i,k)
-               !    write(iulog,*) "*** This level: That:", that(i,k), "qhat:", qhat(i,k), "h:", hmn(i,k), "s:", s(i,k), "eta:", eta(i,k)
-               !    write(iulog,*) "*** This level: h_det:", h_detrain(i,k), "s_det:", s_detrain(i,k), "q_det:", q_detrain(i,k), "eta_det", eta_detrain(i,k)
-               !    write(iulog,*) "*** This level: mu:", mu(i,k), "eu:", eu(i,k), "du:", du(i,k), "dz:", dz(i,k)
-               !    ! write(iulog,*) "*** Dry convection estimates: hu:", hu(i,k), "su:", su(i,k), "qu:", qu(i,k), "eta_u:", eta_u(i,k), "tu:", tu(i,k), "qstu:", qstu, "estu:", estu
-               !    write(iulog,*) "qu:", qu(i,k), "qstu:", qstu, "tu:", tu(i,k), "eta_u:", eta_u(i,k)
-               !    ! write(iulog,*) "qhat:", qhat(i,k), "that:", that(i,k)
-               !    write(iulog,*) "cu:", cu(i,k), "qliq:", qliq, "ql_in", ql_in, "ql:", ql(i,k) !"mu:", mu(i,k), "dz:", dz(i,k)
-               !    ! write(iulog,*) "i:", i, "k:", k, "pcp contribution:", dz(i,k)*(cu(i,k)-du(i,k)*ql(i,k+1)), "dz:", dz(i,k), "cu:", cu(i,k),"du:", du(i,k), "ql:", ql(i,k+1)
-               !    write(iulog,*) "Level below: mu:", mu(i,k+1), "hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1)!, "q:", q(i,k)
-               ! end if
 
                qu(i,k) = qv_out
                cu(i,k) = (qliq - ql_in) * mu(i,k)/dz(i,k)
@@ -3516,23 +3094,6 @@ subroutine cldprp(lchnk   , &
                su(i,k) = (cpmix*tu(i,k) + grav*zf(i,k))/cpres       !normalised by cpd
                hu(i,k) = ((1 - (qu(i,k)+ql(i,k)))*cpres + (qu(i,k)+ql(i,k))*cpliq)*tu(i,k) + grav*zf(i,k) + rl*qu(i,k) !different cpmix because defined differently
 
-               ! if (qu(i,k)<0._r8) then
-               !    write(iulog,*) " "
-               !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-               !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-               !    write(iulog,*) "*** ZM_CONV: Above LCL. At lchnk: ", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon, "k:", k
-               !    write(iulog,*) "*** T:", t(i,k), "P:", p(i,k), "Pf:", pf(i,k), "Q:", q(i,k), "Z:", z(i,k), "Zf:", zf(i,k)
-               !    write(iulog,*) "*** This level: That:", that(i,k), "qhat:", qhat(i,k), "h:", hmn(i,k), "s:", s(i,k), "eta:", eta(i,k)
-               !    write(iulog,*) "*** This level: h_det:", h_detrain(i,k), "s_det:", s_detrain(i,k), "q_det:", q_detrain(i,k), "eta_det", eta_detrain(i,k)
-               !    write(iulog,*) "*** This level: mu:", mu(i,k), "eu:", eu(i,k), "du:", du(i,k), "dz:", dz(i,k)
-               !    ! write(iulog,*) "*** Dry convection estimates: hu:", hu(i,k), "su:", su(i,k), "qu:", qu(i,k), "eta_u:", eta_u(i,k), "tu:", tu(i,k), "qstu:", qstu, "estu:", estu
-               !    write(iulog,*) "qu:", qu(i,k), "qstu:", qstu, "tu:", tu(i,k), "eta_u:", eta_u(i,k)
-               !    ! write(iulog,*) "qhat:", qhat(i,k), "that:", that(i,k)
-               !    write(iulog,*) "cu:", cu(i,k), "qliq:", qliq, "ql_in", ql_in, "ql:", ql(i,k) !"mu:", mu(i,k), "dz:", dz(i,k)
-               !    ! write(iulog,*) "i:", i, "k:", k, "pcp contribution:", dz(i,k)*(cu(i,k)-du(i,k)*ql(i,k+1)), "dz:", dz(i,k), "cu:", cu(i,k),"du:", du(i,k), "ql:", ql(i,k+1)
-               !    write(iulog,*) "Level below: mu:", mu(i,k+1), "hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1)!, "q:", q(i,k)
-               ! end if
-
                !update mu
                mbm(i,k) = mbm(i,k+1) * (1 - ql(i,k)*c0mask(i)*dz(i,k))
                mu(i,k) = (mbm(i,k)/eps0(i))* (exp(eps(i,k)*zuef(i))-1._r8)/zuef(i)
@@ -3546,23 +3107,6 @@ subroutine cldprp(lchnk   , &
                if (ent_min(i)>eta_u(i,k)) ent_min(i)=eta_u(i,k)
 
                if ((((tv(i,k) > (tpv(i,k)+tiedke_add)) .and. (tv(i,k+1) < (tpv(i,k+1)+tiedke_add))) .or. mu(i,k)<0.01_r8) .and. k<=jb(i)-2) then !plume as a whole not buoyant or too small
-
-!!$                  write(iulog,*) " "
-!!$                  this_lat = get_rlat_p(lchnk,i)*57.296_r8
-!!$                  this_lon = get_rlon_p(lchnk,i)*57.296_r8
-!!$                  write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk:", lchnk, "i:", i, " lat:", this_lat, "lon:", this_lon
-!!$                  write(iulog,*) "*** ZM_CONV: CLDPRP. lel:", lel(i), "jt:", jt(i)
-!!$                  write(iulog,*) "*** ZM_CONV: plume detraining above LCL. tv: ", tv(i,k), "tpv: ", tpv(i,k), "mu:", mu(i,k), "k: ", k
-!!$                  !write(iulog,*) "*** ZM_CONV: plume detraining. tp: ", tu, "qp: ", qu(i,k)
-!!$                  !write(iulog,*) "*** ZM_CONV: plume detraining. t: ", t(i,k), "q: ", q(i,k)
-!!$                  write(iulog,*) "*** ZM_CONV: This level: That:", that(i,k), "Pf:", pf(i,k), "Qhat:", qhat(i,k), "hsthat:", hsthat(i,k), "shat:", shat(i,k), "eta:", eta(i,k)
-!!$                  !write(iulog,*) "*** ZM_CONV: This level: mu:", mu(i,k), "eu:", eu(i,k), "du:", du(i,k)
-!!$                  write(iulog,*) "*** ZM_CONV: This level: hu:", hu(i,k), "su:", su(i,k), "qu:", qu(i,k), "eta_u:", eta_u(i,k), "tu:", tu(i,k)
-!!$                  !write(iulog,*) "*** ZM_CONV: This level: h_det:", h_detrain(i,k), "s_det:", s_detrain(i,k), "q_det:", q_detrain(i,k), "eta_det", eta_detrain(i,k)
-!!$                  write(iulog,*) "*** ZM_CONV: Level below tv:", tv(i,k+1), "tpv:", tpv(i,k+1)
-!!$                  write(iulog,*) "*** ZM_CONV: Level below: That:", that(i,k+1), "Pf:", pf(i,k+1), "Qhat:", qhat(i,k+1), "hsthat:", hsthat(i,k+1), "shat:", shat(i,k+1), "eta:", eta(i,k+1)
-!!$                  write(iulog,*) "*** ZM_CONV: Level below: hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1), "tu:", tu(i,k+1)
-!!$                  write(iulog,*) " "
 
                   jt(i) = k ! I think - maybe leave at k, but plume is loses buoyancy somewhere between this level and the last
                   plume_top_reached = .true.
@@ -3594,11 +3138,6 @@ subroutine cldprp(lchnk   , &
                end if
 
                totpcp(i) = totpcp(i) + dz(i,k)*(cu(i,k)-du(i,k)*ql(i,k+1))
-
-               ! if (lchnk==248 .and. i==9) then
-               !    write(iulog,*) "lcl reached. cu:", cu(i,k), "qliq:", qliq, "ql_in", ql_in, "mu:", mu(i,k), "dz:", dz(i,k)
-               !    write(iulog,*) "i:", i, "k:", k, "pcp contribution:", dz(i,k)*(cu(i,k)-du(i,k)*ql(i,k+1)), "dz:", dz(i,k), "cu:", cu(i,k),"du:", du(i,k), "ql:", ql(i,k+1)
-               ! end if
 
             end if
 
@@ -3660,19 +3199,6 @@ subroutine cldprp(lchnk   , &
             call entropy(t_out,pf(i,k),qd(i,k), eta_d(i,k))  !accounting for new evaporation
             sd(i,k) = (((1-qd(i,k))*cpres + qd(i,k)*cpwv)*t_out + grav*zf(i,k))/cpres
             hd(i,k) = (((1-qd(i,k))*cpres + qd(i,k)*cpliq)*t_out + grav*zf(i,k) + rl*qd(i,k))
-
-            ! if (i==1) then ! .and. lchnk==122) then
-            !    write(iulog,*) " "
-            !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-            !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-            !    write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk:", lchnk, "i:", i, " lat:", this_lat, "lon:", this_lon
-            !    write(iulog,*) "*** ZM_CONV: CLDPRP. jb:", jb(i), "j0:", j0(i), "jt:", jt(i), "k:", k
-            !    write(iulog,*) "This level: T:", t(i,k), "P:", p(i,k), "Q:", q(i,k), "Z:", z(i,k), "h:", hmn(i,k), "s:", s(i,k), "eta:", eta(i,k)
-            !    write(iulog,*) "This level: md:", md(i,k), "ed:", ed(i,k), "mtm:", mtm(i,k-1)
-            !    write(iulog,*) "This level: zdef:", zdef(i), "prefactor:", -alfa(i)*mtm(i,k-1)/(2._r8*eps0(i)), "exponential:", (exp(2._r8*epsm(i)*zdef(i))-1._r8)/zdef(i) 
-            !    write(iulog,*) "i:", i, "k:", k, "evp contribution:", - dz(i,k-1)*ed(i,k)*q(i,k), "dz(k-1):", dz(i,k-1), "ed:", ed(i,k), "q:", q(i,k)
-            !    write(iulog,*) " " 
-            ! end if
          
          else if (((k > jd(i) .and. k <= jb(i)) .and. (eps0(i) > 0._r8 .and. jd(i) < jb(i))) .and. .not. dry_downdraft(i)) then
          ! else if ((k > jd(i) .and. k <= jb(i)) .and. eps0(i) > 0._r8 .and. jd(i) < jb(i)) then
@@ -3680,18 +3206,6 @@ subroutine cldprp(lchnk   , &
             zdef(i) = zf(i,jd(i)) - zf(i,k)
             md(i,k) = -alfa(i)*mtm(i,k-1)/ (2._r8*eps0(i))*(exp(2._r8*epsm(i)*zdef(i))-1._r8)/zdef(i) 
 
-               ! if (i==10 .and. lchnk==56) then
-               !    write(iulog,*) " "
-               !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-               !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-               !    write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk:", lchnk, "i:", i, " lat:", this_lat, "lon:", this_lon
-               !    write(iulog,*) "*** ZM_CONV: CLDPRP. jb:", jb(i), "j0:", j0(i), "jt:", jt(i), "k:", k
-               !    write(iulog,*) "This level: T:", t(i,k), "P:", p(i,k), "Q:", q(i,k), "Z:", z(i,k), "h:", hmn(i,k), "s:", s(i,k), "eta:", eta(i,k)
-               !    write(iulog,*) "This level: md:", md(i,k), "ed:", ed(i,k), "mtm:", mtm(i,k-1)
-               !    write(iulog,*) "This level: zdef:", zdef(i), "prefactor:", -alfa(i)*mtm(i,k-1)/(2._r8*eps0(i)), "exponential:", (exp(2._r8*epsm(i)*zdef(i))-1._r8)/zdef(i) 
-               !    write(iulog,*) "Level below: mu:", mu(i,k+1), "hu", hu(i,k+1), "su:", su(i,k+1), "qu:", qu(i,k+1), "eta_u:", eta_u(i,k+1)
-               !    !write(iulog,*) " "
-               ! end if
 
             ed(i,k-1) = (md(i,k-1)-md(i,k))/dz(i,k-1)
             mdt = min(md(i,k),-small)
@@ -3700,7 +3214,6 @@ subroutine cldprp(lchnk   , &
             !not including entropy contribution from liquid water about to be evaporated
             qd1 = (md(i,k-1)*qd(i,k-1) - dz(i,k-1)*ed(i,k-1)*q(i,k-1))/mdt !incoming water into the layer pre evaporation
             rcall = 4._r8
-            !if (i==1) rcall = 5._r8
             tfg = t(i,k)
             call ientropy_downdraft(rcall,i,lchnk,eta_d(i,k),pf(i,k),qd1 &
                ,t_out,qds(i,k),tfg, dry_downdraft(i))
@@ -3715,23 +3228,6 @@ subroutine cldprp(lchnk   , &
             sd(i,k) = (((1-qd(i,k))*cpres + qd(i,k)*cpwv)*t_out + grav*zf(i,k))/cpres
             hd(i,k) = (((1-qd(i,k))*cpres + qd(i,k)*cpliq)*t_out + grav*zf(i,k) + rl*qd(i,k))
             totevp(i) = totevp(i) - dz(i,k-1)*ed(i,k-1)*q(i,k-1) !works in concert with top / bottom water mass below, do evaporation happening as parcel moved from level above to this level
-
-            ! if (qd(i,k)>0.8_r8) then
-            !    write(iulog,*) " "
-            !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-            !    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-            !    write(iulog,*) "*** ZM_CONV: CLDPRP. At lchnk:", lchnk, "i:", i, " lat:", this_lat, "lon:", this_lon
-            !    write(iulog,*) "*** ZM_CONV: CLDPRP. jb:", jb(i), "j0:", j0(i), "jt:", jt(i), "k:", k
-            !    write(iulog,*) "Level above: T:", t(i,k-1), "P:", p(i,k-1), "Q:", q(i,k-1), "Z:", z(i,k-1), "h:", hmn(i,k-1), "s:", s(i,k-1), "eta:", eta(i,k-1)
-            !    write(iulog,*) "Level above: md:", md(i,k-1), "qd:", qd(i,k-1), "eta_d:", eta_d(i,k-1)
-            !    write(iulog,*) "This level: T:", t(i,k), "P:", p(i,k), "Q:", q(i,k), "Z:", z(i,k), "h:", hmn(i,k), "s:", s(i,k), "eta:", eta(i,k)
-            !    write(iulog,*) "This level: pre-evap md:", md(i,k), "ed:", ed(i,k), "mtm:", mtm(i,k-1)
-            !    write(iulog,*) "This level: zdef:", zdef(i), "prefactor:", -alfa(i)*mtm(i,k-1)/(2._r8*eps0(i)), "exponential:", (exp(2._r8*epsm(i)*zdef(i))-1._r8)/zdef(i) 
-            !    !write(iulog,*) " "
-            !    write(iulog,*) "Post evaporation: qd1:", qd1, "qds:", qds(i,k), "dqv:", dqv, "mtm:", mtm(i,k), "md:", md(i,k)
-            !    write(iulog,*) "i:", i, "k:", k, "evp contribution:", - dz(i,k-1)*ed(i,k-1)*q(i,k-1), "dz:", dz(i,k-1), "ed:", ed(i,k-1), "q:", q(i,k-1)
-            !    write(iulog,*) " "
-            ! end if
 
             if (dry_downdraft(i)) then !redo layer assuming that the downdraft is dry from here
                zdef(i) = zf(i,jd(i)) - zf(i,k)
@@ -3807,12 +3303,6 @@ subroutine cldprp(lchnk   , &
 
 do i = 1,il2g
       totevp(i) = totevp(i) + md(i,jd(i))*qd(i,jd(i)) - md(i,jb(i))*qd(i,jb(i))
-
-      ! if (lchnk==56 .and. i==10) then
-      !    write(iulog,*) " "
-      !    write(iulog,*) "new physics. lchnk:", lchnk, "i:", i, "totevp:", totevp(i), "totpcp:", totpcp(i)
-      !    write(iulog,*) "q_jd:", md(i,jd(i))*qd(i,jd(i)), "q_jb:", md(i,jb(i))*qd(i,jb(i))
-      ! end if
       totpcp(i) = max(totpcp(i),0._r8)
       totevp(i) = max(totevp(i),0._r8)
    end do
@@ -4090,34 +3580,6 @@ do i = il1g,il2g
    if (dadt(i) /= 0._r8) mb(i) = max(dltaa/tau/dadt(i),0._r8)
 end do
 
-! do i = il2g,il2g
-!    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-!    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-!    ! if (lchnk==101 .and. i==1) then
-!       !write(iulog,*) " "
-!       write(iulog,*) " "
-!       write(iulog,*) "*** ZM_CONV: NEW CLOSURE. At lchnk: ", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon
-!       write(iulog,*) "*** ZM_CONV: NEW CLOSURE. dadt:", dadt(i), "mb:", mb(i), "lel:", lel(i), "mx:", mx(i)
-!       write(iulog,*) "*** ZM_CONV: NEW CLOSURE. dtbdt:", dtbdt(i), "dqbdt:", dqbdt(i)
-!       write(iulog,*) " "
-!       !do k = kmax+1,kmin,-1
-!       ! do k = kmax+1, 47, -1
-!       !    write(iulog,*) " "
-!       !    write(iulog,*) "*** Going up column. dboydt: ", dboydt(i,k), "env change:", -(1-mu_red*q(i,k))*dtmdt(i,k) - mu_red*t(i,k)*dqmdt(i,k), "parcel change:", (1-mu_red*qstp(i,k))*dtpdt(i,k) - mu_red*tp(i,k)*dqpdt(i,k), "k:", k
-!       !    write(iulog,*) "*** Going up column. dtmdt: ", dtmdt(i,k), "dqmdt: ", dqmdt(i,k), "k:", k
-!       !    write(iulog,*) "*** Going up column. dtpdt:", dtpdt(i,k), "dqpdt:", dqpdt(i,k)
-!       !    write(iulog,*) "*** mu:", mu(i,k), "md:", md(i,k), "mc:", mc(i,k), "dp:", dp(i,k), "du:", du(i,k)
-!       !    write(iulog,*) "*** s:", s(i,k), "shat:", shat(i,k), "su:", su(i,k), "sd", sd(i,k)
-!       !    write(iulog,*) "*** qhat:", qhat(i,k), "ql:", ql(i,k), "qu", qu(i,k), "qd:", qd(i,k)
-!       !    write(iulog,*) "*** updraft into layer:", mu(i,k+1)*(su(i,k+1)-shat(i,k+1)), "updraft out of layer:", mu(i,k)*(su(i,k)-shat(i,k))
-!       !    write(iulog,*) "*** downdraft into layer:", -md(i,k)*(sd(i,k)-shat(i,k)), "downdraft out of layer:", -md(i,k+1)*(sd(i,k+1)-shat(i,k+1))
-!       !    write(iulog,*) "*** evaporating detraining liquid:", rl/cp*du(i,k)*ql(i,k+1)*dp(i,k)
-!       !    write(iulog,*) "*** q change q result:", qpq1(i,k)-qstp(i,k), "t change q result:", qpt1(i,k)-qstp(i,k)
-!       !    write(iulog,*) "*** t change t result:", tpt1(i,k)-tp(i,k), "q change t result:", tpq1(i,k)-tp(i,k)
-!       ! end do
-!    ! end if
-! end do
-
 return
 end subroutine closure
 
@@ -4250,35 +3712,6 @@ subroutine q1q2_pjr(lchnk   , &
       end do
    end do
    !
-   !
-! if (lchnk==56) write(iulog,*) "il1g:", il1g, "il2g:", il2g
-! do i = il1g,il2g
-!    ! if (lchnk==60) write(iulog,*) "i:", i
-!    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-!    this_lon = get_rlon_p(lchnk,i)*57.296_r8
-!    !if (maxval(dsdt(i,:))>0.01_r8) then
-!    if (lchnk==39 .and. i==11) then
-!       write(iulog,*) " "
-!       write(iulog,*) " "
-!       write(iulog,*) "*** ZM_CONV: q1q2_pjr. At lchnk:", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon
-!       write(iulog,*) "*** ZM_CONV: q1q2_pjr. mx:", mx(i), "jt:", jt(i)
-!       do k = mx(i), jt(i), -1
-!          write(iulog,*) " "
-!          write(iulog,*) "*** ZM_CONV: q1q2_pjr. k:", k
-!          write(iulog,*) "*** ZM_CONV: q1q2_pjr. dsdt:", dsdt(i,k), "dqdt:", dqdt(i,k), "dl:", dl(i,k)
-!          write(iulog,*) "*** Going up column. mu:", mu(i,k), "md:", md(i,k), "dp:", dp(i,k)
-!          write(iulog,*) "*** Going up column, env properties. shat:", shat(i,k), "qhat:", qhat(i,k), "su:", su(i,k), "sd", sd(i,k)
-!          write(iulog,*) "*** Going up column. updraft properties. su", su(i,k), "qu:", qu(i,k)
-!          write(iulog,*) "*** Going up column. downdraft properties. sd", sd(i,k), "qd:", qd(i,k)
-!          write(iulog,*) "*** Going up column. emc:", evp(i,k)-cu(i,k), "latent heat:", -rl/cp*(evp(i,k)-cu(i,k))
-!          write(iulog,*) "updraft s leaving level:", mu(i,k)*(su(i,k)-shat(i,k)), "downdraft s joining level:", md(i,k)*(sd(i,k)-shat(i,k))
-!          write(iulog,*) "updraft q leaving level:", mu(i,k)*(qu(i,k)-qhat(i,k)), "downdraft q joining level:", md(i,k)*(qd(i,k)-qhat(i,k))
-!       end do
-!       write(iulog,*) " "
-!    end if
-! end do
-
-   
    return
 end subroutine q1q2_pjr
 
@@ -4349,56 +3782,17 @@ subroutine buoyan_dilute(lchnk   ,ncol    , &
    integer, intent(out) :: lon(pcols)        ! level of onset of deep convection
    integer, intent(out) :: mx(pcols)         ! level of first instability to convection
    integer, intent(out) :: mx_2(pcols)       ! level of first instability to convection - second convection
-   ! integer mx_sat(pcols)     ! level of instability to moist convection in saturated env
-   ! integer mx_ssat(pcols)    ! level of instability to dry convection in subsaturated env
-   ! integer mx_sat_2(pcols)   ! level of instability to moist convection in saturated env - higher region
-   ! integer mx_ssat_2(pcols)  ! level of instability to dry convection in subsaturated env - higher region
 !
 !--------------------------Local Variables------------------------------
 !
-   ! real(r8) capeten(pcols,5)     ! provisional value of cape
-   ! real(r8) capeten_2(pcols,5)   ! provisional value of cape, second region
-   ! real(r8) tv(pcols,pver)       !
-   ! real(r8) tpv(pcols,pver)      !
-   ! real(r8) tpv_2(pcols,pver)
-   ! real(r8) buoy(pcols,pver)
-   ! real(r8) buoy_2(pcols,pver)
-
-   ! real(r8) beta_mix_integral(pcols) !used to calculate virtual "potential" temperature
    real(r8) vir_pot_t(pcols,pver) !virtual "potential" temperature
-   ! real(r8) vir_pot_t_max(pcols)  !maximum in each model column
-
-   ! real(r8) grad_t
-   ! real(r8) moist_adiabat
-   ! real(r8) amu
-   ! real(r8) gammas
-   ! real(r8) L
-   ! real(r8) beta_mix
-   ! real(r8) cp_mix
-   real(r8) conv_stab(pcols, pver)
-   ! real(r8) conv_integral(pcols)
-   ! real(r8) conv_integral_max(pcols)
    real(r8) tdifr  !fractional temperature difference between layers
    real(r8) that(pcols,pver)  !upper grid interface temperatures
    real(r8) eta(pcols,pver) !entropy, for diagnostic purposes
-
-   ! real(r8) a1(pcols)
-   ! real(r8) a2(pcols)
-   ! real(r8) estp(pcols)
    real(r8) pl(pcols)
-   ! real(r8) plexp(pcols)
-   ! real(r8) hmax(pcols)
-   ! real(r8) hmn(pcols)
-   ! real(r8) y(pcols)
-
-   ! logical plge600(pcols)
    logical mx1_fixed(pcols)
    logical mx2_fixed(pcols)  !upper convective region
-   ! integer knt(pcols)
-   ! integer lelten(pcols,5)
    integer max_mx1(pcols)
-   ! integer knt_2(pcols)
-   ! integer lelten_2(pcols,5)
    integer max_mx2(pcols)
 
    real(r8) cp
@@ -4429,50 +3823,18 @@ subroutine buoyan_dilute(lchnk   ,ncol    , &
 !
 !-----------------------------------------------------------------------
 !
-   !test section for entropy and ientropy
-   !pdummy = 1000._r8  !either mb or Pa
-   !tdummy = 300._r8  !K
-   !qdummy = 1.e-4_r8  !kg/kg
-   !sdummy = entropy(tdummy, pdummy, qdummy)
-   !tfguess = tdummy
-   !rcall = 10._r8
-   !call ientropy(rcall, 1, lchnk, sdummy, pdummy, qdummy, tfin,qsatfin, tfguess, qvfin, qlfin)
-   !write(iulog,*) "*** (I)ENTROPY TEST. p: ", pdummy, "t: ", tdummy, "q: ", qdummy, "s: ", sdummy, "t_out: ", tfin, "qsat_out", qsatfin
-   !s1 = entropy(tdummy-10._r8, pdummy, qdummy)
-   !s2 = entropy(tdummy-5._r8, pdummy, qdummy)
-   !s3 = entropy(tdummy+5._r8, pdummy, qdummy)
-   !s4 = entropy(tdummy+10._r8, pdummy, qdummy)
-   !write(iulog,*) "*** ENTROPY TEST. s1: ", s1, "s2: ", s2, "sdummy: ", sdummy, "s3: ", s3, "s4: ", s4
 
    zvirp1 = zvir + 1.0
 
-   do n = 1,5
-      do i = 1,ncol
-         ! lelten(i,n) = pver
-         ! capeten(i,n) = 0._r8
-         ! lelten_2(i,n) = pver
-         ! capeten_2(i,n) = 0._r8
-      end do
-   end do
 !
    do i = 1,ncol
       lon(i) = pver
-      ! knt(i) = 0
-      ! knt_2(i) = 0
       lel(i) = 2
       lel_2(i) = 2
-      ! mx_sat(i) = 2
-      ! mx_sat_2(i) = 2
-      ! mx_ssat(i) = 2
-      ! mx_ssat_2(i) = 2
       mx(i) = 2  !all set to second-highest model level as default in case no suitable start point exists
       mx_2(i) = 2
       cape(i) = 0._r8
       cape_2(i) = 0._r8
-      ! hmax(i) = 0._r8
-      ! beta_mix_integral(i) = 0._r8
-      ! vir_pot_t_max(i)=0._r8
-      ! conv_integral_max(i)=0._r8
       max_mx1(i) = pver
       max_mx2(i) = pver
       mx1_fixed(i) = .false.  
@@ -4490,13 +3852,6 @@ subroutine buoyan_dilute(lchnk   ,ncol    , &
             that(i,k) = 0.5_r8* (t(i,k)+t(i,k-1))
          end if
          call entropy(t(i,k), p(i,k), q(i,k), eta(i,k))
-         ! tv(i,k) = t(i,k) * (1 - mu_red*q(i,k))
-         ! tpv(i,k) = tv(i,k)
-         ! buoy(i,k) = 0._r8
-         ! vir_pot_t(i,k) = 0._r8
-         ! ! conv_stab(i,k) = 0._r8
-         ! tp(i,k) = t(i,k)
-         ! qstp(i,k) = q(i,k)
 
          !find q_sat and whether it is close to q, this lets us decide whether to look for a max in C or theta_v
          call esat_buck(t(i,k), esat)
@@ -4512,7 +3867,6 @@ subroutine buoyan_dilute(lchnk   ,ncol    , &
    !work through possible start points to find start point and CAPE of first convective region
    do while (.not. all(mx1_fixed(:ncol))) 
       call find_mx_CAPE(lchnk, ncol, msg, t, q, qsat, p, pf, tpert, vir_pot_t, conv_stab, mx1_fixed, max_mx1, mx, lel, cape, tp, qstp)
-      ! write(iulog,*) "mx1_fixed:", mx1_fixed, "max_mx1:", max_mx1
    end do
 
    ! do same but with second convective region
@@ -4521,42 +3875,7 @@ subroutine buoyan_dilute(lchnk   ,ncol    , &
    end do
    do while (.not. all(mx2_fixed(:ncol))) 
       call find_mx_CAPE(lchnk, ncol, msg, t, q, qsat, p, pf, tpert, vir_pot_t, conv_stab, mx2_fixed, max_mx2, mx_2, lel_2, cape_2, tp_2, qstp_2)
-      ! write(iulog,*) "mx2_fixed:", mx2_fixed, "max_mx2:", max_mx2
    end do
-
-
-
-   ! do i = 1,ncol
-   !    this_lat = get_rlat_p(lchnk,i)*57.296_r8
-   !    this_lon = get_rlon_p(lchnk,i)*57.296_r8 
-   !    if (cape(i)>70._r8 .and. ((this_lat < -22._r8 .and. this_lat > -23._r8) .and. (this_lon > 154._r8 .and. this_lon < 161._r8))) then
-   !       write(iulog,*) " "
-   !       write(iulog,*) " "
-   !       write(iulog,*) "*** ZM_CONV: Buoyan_dilute. At lchnk: ", lchnk, "i: ", i, " lat: ", this_lat, "lon: ", this_lon, "calling parcel_dilute."
-   !       write(iulog,*) "*** ZM_CONV: Buoyan_dilute. mx: ", mx(i), "CAPE: ", cape(i), "lel:", lel(i), "pconvb:", p(i,mx(i)), "pconvt:", p(i,lel(i)) !"mx_2: ", mx_2(i), "CAPE_2: ", cape_2(i), "lel_2:", lel_2(i)
-   !       ! write(iulog,*) "*** ZM_CONV: Buoyan_dilute. mx: ", mx(i), "mx_sat: ", mx_sat(i), "mx_ssat: ", mx_ssat(i), "CAPE: ", cape(i), "lel:", lel(i)
-   !       ! write(iulog,*) "*** ZM_CONV: Buoyan_dilute. mx_2: ", mx_2(i), "mx_sat_2: ", mx_sat_2(i), "mx_ssat_2: ", mx_ssat_2(i), "CAPE_2: ", cape_2(i), "lel_2:", lel_2(i)
-   !       ! write(iulog,*) "*** ZM_CONV: Parcel dilute. lcl: ", lcl(i), "plcl: ", pl(i), "tlcl: ", tl(i)
-   !       write(iulog,*) " "
-   !       ! do k = mx(i)+2,lel(i)-2,-1
-   !       do k = pver, lel(i)-2, -1
-   !          write(iulog,*) "*** Going up column, LCR.  T: ", t(i,k), "P: ", p(i,k), "Q: ", q(i,k), "k:", k  !"qsat: ", qsat(i,k), 
-   !          write(iulog,*) "*** Finding mx. virtual potential temperature: ", vir_pot_t(i,k), "moist conv stability: ", conv_stab(i,k)
-   !          ! write(iulog,*) "*** Finding mx. virtual potential temperature: ", vir_pot_t(i,k), "entropy: ", eta(i,k)
-   !          ! write(iulog,*) "*** Parcel_dilute. env tv:", tv(i,k), "parcel T: ", tp(i,k), "parcel tv: ", tpv(i,k), "cape contribution:", rd*buoy(i,k)*log(pf(i,k+1)/pf(i,k))  !, "parcel q: ", qstp(i,k)
-   !          ! write(iulog,*) "*** Going up column. dp:", p(i,k)-p(i,k+1), "dz:", z(i,k)-z(i,k+1)
-   !          write(iulog,*) " "
-   !       end do
-   !       ! do k = mx_2(i)+2,lel_2(i)-2,-1
-   !       !    write(iulog,*) "*** Going up column, UCR.  T: ", t(i,k), "P: ", p(i,k), "Q: ", q(i,k), "env tv:", tv(i,k), "k:", k  !"qsat: ", qsat(i,k), 
-   !       !    !write(iulog,*) "*** Finding mx. virtual potential temperature: ", vir_pot_t(i,k), "moist conv stability: ", conv_stab(i,k)
-   !       !    write(iulog,*) "*** Finding mx. virtual potential temperature: ", vir_pot_t(i,k), "entropy: ", eta(i,k)
-   !       !    write(iulog,*) "*** Parcel_dilute. env tv:", tv(i,k), "parcel T: ", tp_2(i,k), "parcel tv: ", tpv_2(i,k), "cape contribution:", rd*buoy_2(i,k)*log(pf(i,k+1)/pf(i,k))  !, "parcel q: ", qstp(i,k)
-   !       !    !write(iulog,*) "*** Going up column. dp:", p(i,k)-p(i,k+1), "dz:", z(i,k)-z(i,k+1)
-   !       !    write(iulog,*) " "
-   !       ! end do
-   !    end if
-   ! end do
 
    return
 end subroutine buoyan_dilute
@@ -4617,22 +3936,7 @@ subroutine layer_stabilities(lchnk, ncol, msg, t, that, sfcT, q, p, pf, vir_pot_
          end if
          moist_adiabat = beta_mix * (1+ q(i,k)/(1-q(i,k)) * L/(t(i,k)*rgas)) / (1+ q(i,k)/(1-q(i,k)) * gammas*L/(cp_mix*t(i,k)))
          conv_stab(i,k) = (grad_t - moist_adiabat) * (amu*gammas - 1)
-
-         ! if ((i==1 .and. lchnk==33) .and. (k<52 .and. k>28)) then
-         !    write(iulog,*) " "
-         !    ! if (k==pver) then
-         !    !    write(iulog,*) "*** ZM_CONV: Ts:", sfcT(i)
-         !    ! end if
-         !    ! write(iulog,*) "*** ZM_CONV: Qsat check. T: ", t(i,k), "P: ", p(i,k), "Q: ", q(i,k), "eps1: ", eps1, "esat: ", esat, "qsat: ", qsat(i,k)
-         !    ! write(iulog,*) "*** ZM_CONV: grad_t test. T", t(i,k), "P:", p(i,k), "That:", that(i,k), "Pf:", pf(i,k)
-         !    ! write(iulog,*) "*** ZM_CONV: grad_t test. grad_t:", grad_t, "moist_adiabat:", moist_adiabat
-         !    ! write(iulog,*) "*** ZM_CONV: moist adiabat. amu:", amu, "gammas:", gammas
-         !    write(iulog,*) "*** ZM_CONV: Finding mx. k: ", k, "T(K): ", t(i,k), "Q(kg/kg): ", q(i,k)!, "Qsat(kg/kg): ", qsat(i,k)
-         !    write(iulog,*) "*** ZM_CONV: Finding mx. virtual potential temperature: ", vir_pot_t(i,k), "moist conv stability: ", conv_stab(i,k)
-         !    ! ! write(iulog,*) "*** VIR_POT_T:", vir_pot_t(i,k), "T:", t(i,k), "Q:", q(i,k), "P:", p(i,k)
-         !    ! write(iulog,*) "*** VIR_POT_T. beta_mix:", beta_mix, "Pf(k+1):", pf(i,k+1), "Pf(k):", pf(i,k), "integral:", beta_mix_integral(i)
-         !    ! write(iulog,*) "beta_mix:", beta_mix, "cpmix:", cp_mix, "rd:", rgas
-         ! end if         
+       
       end do
    end do
 
@@ -4828,14 +4132,11 @@ subroutine find_mx_CAPE(lchnk, ncol, msg, t, q, qsat, p, pf, tpert, vir_pot_t, c
       end if
    end do
 
-   ! if (lchnk==33) then
-   !    ! write(iulog,*) "conv_stab:", conv_stab(1,:), "vir_pot_t:", vir_pot_t(1,:)
-   !    write(iulog,*) "mx_fixed:", mx_fixed, "max_next_mx:", max_next_mx, "cape:", cape, "mx:", mx
-   ! end if
    !ideally - nothing at all in here would be affected if mx_fixed is already true - we already have our CAPE, mx, lel and shouldn't be looking for more
    !key question - does the fashion we do plume_definition_ended affect anything? should it?
    !in reality it should always be true once we have worked through the whole column, it only matters for allowing us to look a bit further for a new lel
    !instead - do we want to impose a new constraint on convection that it must find buoyancy within a given number of layers / a given fraction of a scale height?
+   !no, stick with current system, avoids introducing too many (more) fragile parameters
    return
 end subroutine find_mx_CAPE
 
@@ -4991,13 +4292,6 @@ do k=pver, msg+1, -1 !going up column
             e = q(i,k)*p(i,k)/(q(i,k)+eps1*(1-q(i,k)))
             qsmix(i,k)=eps1*esat/(p0(i)-e*(1-eps1))!do not need to run whole ientropy just to get this
             
-            ! if (i==5 .and. lchnk==33) then
-            !    write(iulog,*) " "
-            !    write(iulog,*) " "
-            !    write(iulog,*) "*** ZM_CONV: parcel_dilute. lchnk: ", lchnk, "i: ", i, "mx: ",k
-            !    write(iulog,*) "*** ZM_CONV: launch level. tmix:", tmix(i,k), "smix:", smix(i,k), "qtmix:", qtmix(i,k), "qsmix:", qsmix(i,k)
-            ! end if
-            
          end if !just the launch level
 
          if ((k<klaunch(i)) ) then !all the other levels regardless of above/below LCL
@@ -5013,28 +4307,13 @@ do k=pver, msg+1, -1 !going up column
             dpdz = -(penv*grav)/(rgas*tenv)
             dzdp = 1._r8/dpdz
             dmpdp = dmpdz(i)*dzdp !/mb fractional entrainment
-            !write(iulog,*) " FRACTIONAL ENTRAINMENT: ", dmpdz*dzdp
 
             total_mass = mp(i) - dmpdp*dp !as the latter quantity is negative, this is >mp(i)
             smix(i,k) = (smix(i,k+1)*mp(i) - senv * dmpdp*dp) /total_mass !parcel entropy before precipitation adjustments
             qtmix(i,k) = (qtmix(i,k+1)*mp(i) - qtenv * dmpdp*dp) /total_mass !parcel water before precipitation adjustments
             mp(i) = total_mass
-
-            !smix(i,k) = smix(i,k+1) !!!TEST
-            !qtmix(i,k) = qtmix(i,k+1) !!!TEST
-
             rcall = 1._r8
             tfguess = t(i,k)
-
-            ! if (i==5 .and. lchnk==33 .and. k>(klaunch(i) - 5)) then
-            !    write(iulog,*) " "
-            !    write(iulog,*) "*** ZM_CONV: parcel_dilute. lchnk: ", lchnk, "i: ", i, "k: ",k
-            !    write(iulog,*) "*** ZM_CONV: qtenv: ", qtenv, "tenv: ", tenv, "penv: ", penv, "senv:", senv
-            !    write(iulog,*) '*** ZM_CONV: fractional entrainment: ', dmpdp, "dp: ", dp, "mp: ", mp(i)
-            !    write(iulog,*) "*** ZM_CONV: previous entropy: ", smix(i,k+1), "previous q:", qtmix(i,k+1)
-            !    write(iulog,*) "*** ZM_CONV: ientropy inputs: smix: ", smix(i,k), "qtmix: ", qtmix(i,k), "p:", p(i,k)
-            ! end if
-
             
             call ientropy(rcall, i, lchnk, smix(i,k), p(i,k), qtmix(i,k), tmix(i,k),qsmix(i,k), tfguess, qv(i,k), ql(i,k))
             !smix(i,k+1) used to account for the change in entropy from the precipitation
@@ -5049,13 +4328,6 @@ do k=pver, msg+1, -1 !going up column
 
             call entropy(tmix(i,k), p(i,k), qtmix(i,k), smix(i,k)) !find updated specific entropy with new mixing ratios - should be slightly higher
             tpv(i,k) = (1 - qtmix(i,k) + zvirp1*qv(i,k))*(tmix(i,k)+tpert(i)) !virtual temperature is ultimately what we are really after for
-            
-            ! if (i==5 .and. lchnk==33 .and. k>(klaunch(i) - 5)) then
-            !    write(iulog,*) " "
-            !    write(iulog,*) "*** ZM_CONV: parcel_dilute. lchnk: ", lchnk, "i: ", i, "k: ",k
-            !    write(iulog,*) '*** ZM_CONV: parcel T: ', tmix(i,k), "updated qtmix:", qtmix(i,k), 'updated smix: ', smix(i,k), "tfguess:", tfguess
-            !    write(iulog,*) '*** ZM_CONV: parcel Qsat: ', qsmix(i,k), 'mass_scaling: ',mass_scaling,'mp: ',mp(i), "tpv:", tpv(i,k)
-            ! end if
 
 
             if ( qsmix(i,k)<qtmix(i,k) .and. qsmix(i,k+1)>qtmix(i,k+1) ) then
@@ -5070,12 +4342,6 @@ do k=pver, msg+1, -1 !going up column
                   qtlcl=qtp0(i) !assuming no entrainment
                   tlcl = tmix(i,k+1) * (pl(i)/p(i,k+1))**tlexp(i)
                   tl(i) = tlcl
-
-                  !if (klaunch(i)==40) then
-                  !   write(iulog,*) " "
-                  !   write(iulog,*) "*** ZM_CONV: parcel_dilute. lchnk: ", lchnk, "i: ", i, "mx: ",k
-                  !   write(iulog,*) '*** ZM_CONV: At LCL. k: ', k, "parcel Q: ", qtp0(i), "parcel Qsat: ", qsat
-                  !end if
             end if
 
          end if
@@ -5125,11 +4391,6 @@ qsat=eps1*esat/(p-e*(1-eps1))                      ! Sat. mixing ratio (in kg/kg
 qv = min(qtot,qsat)                         ! Partition qtot into vapor part only.
 qc = max(0._r8,(qtot-qsat))                     ! Total condensed water sum
 
-!!$e = qv*p / (eps1*(1-qv) +qv)
-!!$
-!!$entropy = ((1-qtot)*cpres + qtot*cpliq)*log( TK/tfreez) - (1-qtot)*rgas*log( (p-e)/pref ) + &
-!!$     L*qv/TK - qv*rh2o*log(e/p)
-
 ql = qc * (Tk - T_min)/(T_max - T_min)       ! Liquid water section of condensed amount
 qi = qc * (T_max - Tk)/(T_max - T_min)       ! Solid water section of condensed amount
 ql = max(0._r8,ql)
@@ -5170,7 +4431,6 @@ SUBROUTINE esat_buck(T,esat)
    !-----------------------------------------------------------------------------------------
    !
    ! TK(K),esat (mb)
-   ! from wikipedia (2024)
    !
         real(r8), intent(in) :: T
         real(r8), intent(out) :: esat
@@ -5232,10 +4492,6 @@ if (t1 < 40._r8) t1 = 40._r8      !stops suggesting temperatures which lead to e
    qv = min(qt,qsat)
    qc = max(0._r8,(qt-qsat)) 
    
-!!$   e = qv*p / (eps1*(1-qv) +qv)  ! Bolton (eq. 16)
-!!$   fs2 = ((1-qt)*cpres + qt*cpliq)*log( t2/tfreez) - (1-qt)*rgas*log( (p-e)/pref ) + &
-!!$        L*qv/t2 - qv*rh2o*log(e/p) - s
-
    ql = qc * (T - T_min)/(T_max - T_min)
    qi = qc * (T_max - T)/(T_max - T_min)
    ql = max(0._r8,ql)
@@ -5262,10 +4518,6 @@ if (t1 < 40._r8) t1 = 40._r8      !stops suggesting temperatures which lead to e
    qv = min(qt,qsat)
    qc = max(0._r8,(qt-qsat))              
 
-!!$   e = qv*p / (eps1*(1-qv) +qv)  ! Bolton (eq. 16)
-!!$   fs1 = ((1-qt)*cpres + qt*cpliq)*log( t1/tfreez) - (1-qt)*rgas*log( (p-e)/pref ) + &
-!!$        L*qv/t1 - qv*rh2o*log(e/p) - s
-
    ql = qc * (t1 - T_min)/(T_max - T_min)
    qi = qc * (T_max - t1)/(T_max - T_min)
    ql = max(0._r8,ql)
@@ -5277,9 +4529,6 @@ if (t1 < 40._r8) t1 = 40._r8      !stops suggesting temperatures which lead to e
    fs1 = ((1-qt)*cpres + qt*cpliq)*log( t1/tfreez) - (1-qt)*rgas*log( (p-e)/pref ) + &
    L*qv/t1 - Lice*qi/t1 - qv*rh2o*log(e/esat) - s
 
-   !if (rcall==1 .and. icol==1) then
-   !   write(iulog,*) "*** IENTROPY. t1: ", t1, "qt: ", qt, "qv: ", qv, "ql: ", ql, "e: ", e
-   !end if
    
 a=t1
 b=t2
@@ -5290,9 +4539,6 @@ c=b
 fc=fb
 tol=0.0001_r8
 
-! if (rcall==1 .and. icol==5 .and. lchnk==33) then
-!    write(iulog,*) "*** IENTROPY. t2: ", t2, "fs2: ", fs2, "t1: ", t1, "fs1: ", fs1
-! end if
 
 converge: do i=0, LOOPMAX
 if ((fb > 0.0 .and. fc > 0.0) .or. (fb < 0.0 .and. fc < 0.0)) then
@@ -5357,10 +4603,6 @@ t2=b
    qv = min(qt,qsat)
    qc = max(0._r8,(qt-qsat))
 
-!!$   e = qv*p / (eps1*(1-qv) +qv)  ! Bolton (eq. 16)
-!!$   fs2 = ((1-qt)*cpres + qt*cpliq)*log( t2/tfreez) - (1-qt)*rgas*log( (p-e)/pref ) + &
-!!$        L*qv/t2 - qv*rh2o*log(e/p) - s
-
    
    ql = qc * (t2 - T_min)/(T_max - T_min)
    qi = qc * (T_max - t2)/(T_max - T_min)
@@ -5375,9 +4617,6 @@ t2=b
 
 fb=fs2
 
-! if (rcall==1 .and. icol==5 .and. lchnk==33) then
-!    write(iulog,*) "*** IENTROPY. new T: ", t2, "new fs2: ", fs2
-!  end if
 
 
    if (i .eq. LOOPMAX - 1) then
@@ -5403,12 +4642,6 @@ qv = min(qt,qsat)                             !       /* check for saturation */
 qc = max(0._r8,(qt-qsat))
 
 T = Ts 
-
-! if (rcall==9) then
-!    write(iulog,*) " "
-!    write(iulog,*) "ientropy. input eta:", s, "p:", p, "qt:", qt, "tfg:", Tfg
-!    write(iulog,*) "ientropy. output T:", T, "qsat:", qsat, "qv:", qv, "qc:", qc
-! end if
 
  100    format (A,I1,I4,I4,7(A,F6.2))
 
@@ -5603,13 +4836,6 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
            real(r8) :: a,b,c,d,ebr,fa,fb,fc,pbr,qbr,rbr,sbr,tol1,xm
            integer :: NTRY,LOOPMAX,i
            real(r8) :: tol,EPS
-      
-      !if (rcall==1 .and. icol==1) then
-      !write(iulog,*) " "
-      !write(iulog,*) " "
-      !write(iulog,*) "*** IENTROPY_DOWNDRAFT. lchnk:", lchnk, "i:", icol
-      !write(iulog,*) "*** IENTROPY_DOWNDRAFT. s:", s, "qt:", qt, "p:", p, "Tfg:", Tfg
-      !end if
 
       EPS=3.e-8
       LOOPMAX = 100                   !* max number of iteration loops 
@@ -5639,11 +4865,6 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
          qsat = eps1*esat/(p-e*(1-eps1))
          qsat = min(0.99_r8,qsat)
          dq = (qsat - qt)/(1-qsat) !additional moisture needed to make plume saturated, should be positive
-         
-!!$         e = qsat*p / (eps1*(1-qsat) +qsat)  ! Bolton (eq. 16)
-!!$         !pd = p-e
-!!$         fs2 = ((1-qsat)*cpres + qsat*cpliq)*log( t2/tfreez) - (1-qsat)*rgas*log( (p-e)/pref ) + &
-!!$              L*qsat/t2 - qsat*rh2o*log(e/p) - (s + dq*cpliq*log(t2/tfreez))/(1+dq)
 
          dql = dq * (t2 - T_min)/(T_max - T_min)
          dqi = dq * (T_max - t2)/(T_max - T_min)
@@ -5670,10 +4891,6 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
          qsat = min(0.99_r8,qsat)
          dq = (qsat - qt)/(1-qsat) !additional moisture needed to make plume saturated, should be positive
          
-!!$         e = qsat*p / (eps1*(1-qsat) +qsat)  ! Bolton (eq. 16)
-!!$         fs1 = ((1-qsat)*cpres + qsat*cpliq)*log( t1/tfreez) - (1-qsat)*rgas*log( (p-e)/pref ) + &
-!!$              L*qsat/t1 - qsat*rh2o*log(e/p) - (s + dq*cpliq*log( t1/tfreez))/(1+dq)
-
          dql = dq * (t2 - T_min)/(T_max - T_min)
          dqi = dq * (T_max - t2)/(T_max - T_min)
          dql = max(0._r8,dql)
@@ -5702,7 +4919,6 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
                fc=fa
                d=b-a
                ebr=d
-               !write(iulog,*) "fb:", fb, "fc:", fc, "b:", b, "c:", c, "d:", d, "ebr:", ebr
             end if
       if (abs(fc) < abs(fb)) then
                a=b
@@ -5711,18 +4927,14 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
                fa=fb
                fb=fc
                fc=fa
-               !write(iulog,*) "fb:", fb, "fc:", fc, "b:", b, "c:", c, "d:", d
             end if
       tol1=2.0_r8*EPS*abs(b)+0.5_r8*tol
       xm=0.5_r8*(c-b)
-      !write(iulog,*) "xm:", xm, "tol1:", tol1
       if (abs(xm) <= tol1 .or. fb == 0.0) then
-         !write(iulog,*) "Solution found. T:", b, "fs:", fb
          Ts=b
          exit converge
       end if
       if (abs(ebr) >= tol1 .and. abs(fa) > abs(fb)) then
-         !write(iulog,*) "fb:", fb, "fa:", fa, "ebr:", ebr, "tol1:", tol1
          sbr=fb/fa
          if (a == c) then
             pbr=2.0_r8*xm*sbr
@@ -5733,7 +4945,6 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
             pbr=sbr*(2.0_r8*xm*qbr*(qbr-rbr)-(b-a)*(rbr-1.0_r8))
             qbr=(qbr-1.0_r8)*(rbr-1.0_r8)*(sbr-1.0_r8)
          end if
-         !write(iulog,*) "sbr:", sbr, "pbr:", pbr, "qbr:", qbr
          if (pbr > 0.0) qbr=-qbr
          pbr=abs(pbr)
          if (2.0_r8*pbr  <  min(3.0_r8*xm*qbr-abs(tol1*qbr),abs(ebr*qbr))) then
@@ -5743,7 +4954,6 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
             d=xm
             ebr=d
          end if
-         !write(iulog,*) "d:", d, "ebr:", ebr
       else
          d=xm
          ebr=d
@@ -5764,10 +4974,6 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
       qsat = min(0.99_r8, qsat)
       dq = (qsat - qt)/(1-qsat) !additional moisture needed to make plume saturated, should be positive
       
-!!$      e = qsat*p / (eps1*(1-qsat) +qsat)  ! Bolton (eq. 16)
-!!$      fs2 = ((1-qsat)*cpres + qsat*cpliq)*log( t2/tfreez) - (1-qsat)*rgas*log( (p-e)/pref ) + &
-!!$           L*qsat/t2 - qsat*rh2o*log(e/p) - (s + dq*cpliq*log(t2/tfreez))/(1+dq)
-
       dql = dq * (t2 - T_min)/(T_max - T_min)
       dqi = dq * (T_max - t2)/(T_max - T_min)
       dql = max(0._r8,dql)
@@ -5780,8 +4986,6 @@ SUBROUTINE itv (rcall,icol,lchnk,p,tp,qe,te,qsat,qmx,Tfg, k, lcl_est)
       L*qsat/t2 - qsat*rh2o*log(e/esat) - (s + dq*cpliq*log(t2/tfreez) - dqi*Lice/t2)/(1+dq)
 !!$      
       fb=fs2
-
-      if (rcall == 5._r8) write(iulog,*) "new guess. t2:", t2, "qsat2:", qsat, "dq:", dq, "fs2:", fs2
       
          if (i .eq. LOOPMAX - 1) then
             this_lat = get_rlat_p(lchnk, icol)*57.296_r8

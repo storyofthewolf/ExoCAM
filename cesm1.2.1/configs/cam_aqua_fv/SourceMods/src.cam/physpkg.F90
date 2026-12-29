@@ -1856,8 +1856,6 @@ subroutine tphysbc (ztodt,               &
 
     call t_stopf('bc_init')
 
-   !  write(iulog,*) "Before energy fixer. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)),"at:", maxloc(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver)), "at:", minloc(state%t(:ncol,:pver)) !if (lchnk==60)
-   !  write(iulog,*) "Before energy fixer. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver))
     !===================================================
     ! Global mean total energy fixer
     !===================================================
@@ -1898,8 +1896,6 @@ subroutine tphysbc (ztodt,               &
     ! Dry adjustment
     ! This code block is not a good example of interfacing a parameterization
     !===================================================
-   ! write(iulog,*) "Before dadadj. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)),"at:", maxloc(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver)), "at:", minloc(state%t(:ncol,:pver))
-   ! write(iulog,*) "Before dadadj. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver))
     call t_startf('dry_adjustment')
 
     ! Copy state info for input to dadadj
@@ -1922,9 +1918,6 @@ subroutine tphysbc (ztodt,               &
     !===================================================
     ! Moist convection
     !===================================================
-   !  write(iulog,*) "Before moist convection. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)),"at:", maxloc(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver)), "at:", minloc(state%t(:ncol,:pver))
-   !  write(iulog,*) "Before moist convection. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver))
-
     call t_startf('moist_convection')
     !
     ! Since the PBL doesn't pass constituent perturbations, they
@@ -1954,8 +1947,6 @@ subroutine tphysbc (ztodt,               &
     flx_cnd(:ncol) = prec_dp(:ncol) + rliq(:ncol)
     call check_energy_chng(state, tend, "convect_deep", nstep, ztodt, zero, flx_cnd, snow_dp, zero)
 
-   !  write(iulog,*) "Before shallow convection. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)),"at:", maxloc(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver)), "at:", minloc(state%t(:ncol,:pver))
-   !  write(iulog,*) "Before shallow convection. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver))
     !
     ! Call Hack (1994) convection scheme to deal with shallow/mid-level convection
     !
@@ -2008,9 +1999,6 @@ subroutine tphysbc (ztodt,               &
     end if
 
     call t_stopf('carma_timestep_tend')
-
-   ! write(iulog,*) "Before cloud microphysics. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)),"at:", maxloc(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver)), "at:", minloc(state%t(:ncol,:pver))
-   ! write(iulog,*) "Before cloud microphysics. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver))
 
     if( microp_scheme == 'RK' ) then
 
@@ -2176,9 +2164,6 @@ subroutine tphysbc (ztodt,               &
     !===================================================
     ! Radiation computations
     !===================================================
-
-   !  write(iulog,*) "Before radiation. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)),"at:", maxloc(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver)), "at:", minloc(state%t(:ncol,:pver))
-   !  write(iulog,*) "Before radiation. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver))
     call t_startf('radiation')
     if (do_exo_rt) then 
       call exo_radiation_tend(state,ptend, pbuf, &
@@ -2204,9 +2189,6 @@ subroutine tphysbc (ztodt,               &
     call check_energy_chng(state, tend, "radheat", nstep, ztodt, zero, zero, zero, net_flx)
 
     call t_stopf('radiation')
-
-   ! write(iulog,*) "After tphysbc. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)),"at:", maxloc(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver)), "at:", minloc(state%t(:ncol,:pver))
-   ! write(iulog,*) "After tphysbc. lchnk:", lchnk, "Max temperature:", maxval(state%t(:ncol,:pver)), "Min:", minval(state%t(:ncol,:pver))
 
     ! Diagnose the location of the tropopause and its location to the history file(s).
     call t_startf('tropopause')

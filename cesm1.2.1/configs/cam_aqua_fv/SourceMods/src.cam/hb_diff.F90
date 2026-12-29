@@ -334,12 +334,6 @@ end subroutine init_hb_diff
           s2(i,k) = dvdz2/(dz**2)
           n2(i,k) = g*2.0_r8*( thv(i,k) - thv(i,k+1))/((thv(i,k) + thv(i,k+1))*dz)
           ri(i,k) = n2(i,k)/s2(i,k)
-
-         !  if (i==1) then
-         !    write(iulog,*) "i:", i, "k:", k, "Ri:", ri(i,k), "s2:", s2(i,k), "n2:", n2(i,k), "thv:", thv(i,k)
-         !    write(iulog,*) "dvdz2:", dvdz2, "dz:", dz, "du:",(u(i,k)-u(i,k+1)), "dv:", (v(i,k)-v(i,k+1)), "dthetav:", ( thv(i,k) - thv(i,k+1))
-         !    write(iulog,*) " "
-         !  end if
        end do
     end do
 
@@ -588,12 +582,6 @@ end subroutine init_hb_diff
           end if
           kvn = ml2(k)*sqrt(s2(i,k))
           kvf(i,k+1) = max(zkmin,kvn*fofri)
-
-         !  if (i==1) then
-         !    write(iulog,*) "i:", i, "k:", k
-         !    write(iulog,*) "kvf:", kvf(i,k+1), "fofri:", fofri, "ml2:", ml2(k), "S:", sqrt(s2(i,k)), "Ri:", ri(i,k)
-         !    write(iulog,*) " "
-         !  end if
        end do
     end do
 

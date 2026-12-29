@@ -644,7 +644,6 @@
           freqsh(i) = 1._r8
       end if
       if (precc(i) > 0._r8) sh_lcl(i) = .true.  !precc is a +ve quantity
-      !write(iulog,*) "max precc:", maxval(precc), "min precc:", minval(precc)
    end do
 
    ! ------------------------------------------------------------------------------ !

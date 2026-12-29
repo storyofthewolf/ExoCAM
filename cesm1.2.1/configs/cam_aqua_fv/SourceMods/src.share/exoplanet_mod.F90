@@ -31,6 +31,7 @@ module exoplanet_mod
                                                                 !! and also global angular momentum fixer. Does not include geometric corrections
   logical, public, parameter :: do_am_fix_lbl = .false.          !! Implements Toniazzi et al. 2020 angular momentum level by level correction
                                                                 !! instead of spreading over all levels. Needs do_am_fixes = .true. to be active. 
+                                                                !!  Note, this is a new feature and has not been tested extensively.
 
   real(r8), public, parameter :: exo_convect_plim = 5.0_r8     !! Sets the minimum pressure limit in the convection schemes
                                                                 !! Convection will not operate at pressures lower than this
@@ -176,7 +177,7 @@ module exoplanet_mod
                                                          ! if true, slab ocean acts a thermal buffer, and the atmosphere bottom moisture is forced 
                                                          ! towards a fixed value. surface drag, sensible and latent heat transport are zeroed out
                                                          ! N.B.: model compset should not include sea ice for this to work properly (e.g. ...AQN instead of ...AQI in -compset)
-  real(r8), public, parameter :: qbot_fixed = 0.22_r8    ! humidity (kg/kg) the atmosphere bottom is forced towards. only used if deep_atmosphere is .true.
+  real(r8), public, parameter :: qbot_fixed = 0.1_r8    ! humidity (kg/kg) the atmosphere bottom is forced towards. only used if deep_atmosphere is .true.
 
   !! ===================================================================== !!
   !! ======================= FUNDAMENTAL CONSTANTS  ====================== !!

@@ -432,8 +432,6 @@ subroutine zm_conv_tend(pblh    ,mcon    ,cme     , &
    call pbuf_get_field(pbuf, prec_dp_idx,     prec )
    call pbuf_get_field(pbuf, snow_dp_idx,     snow )
 
-!  write(iulog,*) "Before deep convection. lchnk:", lchnk, "Max temperature:", maxval(state1%t(:ncol,:pver)),"at:", maxloc(state1%t(:ncol,:pver)), "Min:", minval(state1%t(:ncol,:pver)), "at:", minloc(state1%t(:ncol,:pver)) !if (lchnk==60)
-
 !
 ! Begin with Zhang-McFarlane (1996) convection parameterization
 !
@@ -453,9 +451,7 @@ subroutine zm_conv_tend(pblh    ,mcon    ,cme     , &
    call outfld('CAPE', cape_1, pcols, lchnk)        ! RBN - CAPE output
    call outfld('CAPE_2', cape_2, pcols, lchnk)        ! RBN - CAPE output
    !need to add additional CAPE 2 field
-!
-   ! maxg_2(:,lchnk) = 2
-   ! jt_2(:,lchnk) = 2
+
 ! Output fractional occurance of ZM convection
 !
    freqzm(:) = 0._r8
@@ -527,8 +523,6 @@ subroutine zm_conv_tend(pblh    ,mcon    ,cme     , &
   ! update physics state type state1 with ptend_loc 
   call physics_update(state1, ptend_loc, ztodt)
 
-!   write(iulog,*) "After zm_convr. lchnk:", lchnk, "Max temperature:", maxval(state1%t(:ncol,:pver)),"at:", maxloc(state1%t(:ncol,:pver)), "Min:", minval(state1%t(:ncol,:pver)), "at:", minloc(state1%t(:ncol,:pver))
-
   ! initialize ptend for next process
   lq(:) = .FALSE.
   lq(1) = .TRUE.
@@ -585,7 +579,6 @@ subroutine zm_conv_tend(pblh    ,mcon    ,cme     , &
   ! update physics state type state1 with ptend_loc 
   call physics_update(state1, ptend_loc, ztodt)
 
-!   if (lchnk==60) write(iulog,*) "After zm_conv_evap. lchnk:", lchnk, "Max temperature:", maxval(state1%t(:ncol,:pver)),"at:", maxloc(state1%t(:ncol,:pver)), "Min:", minval(state1%t(:ncol,:pver)), "at:", minloc(state1%t(:ncol,:pver))
 
   ! Momentum Transport (non-cam3 physics)
 

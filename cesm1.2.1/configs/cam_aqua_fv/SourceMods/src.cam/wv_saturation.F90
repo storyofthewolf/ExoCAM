@@ -931,18 +931,6 @@ subroutine findsp (q, t, p, use_ice, tsp, qsp, status, l_found, dq, dt, g, dgdt,
   ! Test for enthalpy conservation
   if (abs((enin-enout(l))/(enin+enout(l))) > 1.e-4_r8) status = 8
 
-!   if (status==8) then
-!       write(iulog,*) " "
-!       write(iulog,*) "findsp not converging."
-!       write(iulog,*) ' t, q, p ', t, q, p
-!       write(iulog,*) ' tsp, qsp ', tsp(i), qsp(i)
-!       write(iulog,*) ' dt:', dt(i), 'dq:', dq(i), 
-!       write(iulog,*) ' g:', g(i), 'dgdt:', dgdt(i), 'dtfg:', dtfg(i)
-!       write(iulog,*) ' enin:', enin, "enout:", enout
-!       write(iulog,*) ' t1:', t1, 'q1:', q1
-!       write(iulog,*) ' cpmix:', cpmix, 'gam:', gam, 'tsp*(cpwv-cpair)*(1/hltalt)', tsp*(cpwv-cpair)*(1/hltalt)
-!   end if
-
 end subroutine findsp
 
 end module wv_saturation

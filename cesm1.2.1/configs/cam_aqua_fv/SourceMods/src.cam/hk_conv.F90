@@ -596,19 +596,7 @@ subroutine cmfmca(lchnk   ,ncol    , &
             do_moist_conv(i) = .true.
          else if ((tpv > tv(i,k)) .and. (qcond==0._r8)) then
             do_dry_conv(i) = .true.
-            ! if (i==1) write(iulog,*) "k:", k, "tpv:", tpv, "tv:", tv(i,k), "sc:", sc(i), "s:", sb(i,k)
          end if
-
-         ! if (i==1) then
-         ! write(iulog,*) " "
-         ! write(iulog,*) "HK_CONV. i:", i, "middle k:", k
-         ! write(iulog,*) "PBL pertubations. tprime:", tprime, "qprime:", qprime
-         ! write(iulog,*) "layer below. p:", pmid(i,k+1), "t:", tb(i,k+1)+tprime, "q:", shb(i,k+1)+qprime, "sc:", sc(i)
-         ! write(iulog,*) "middle layer. p:", pmid(i,k), "t:", tb(i,k), "q:", shb(i,k), "s:", sb(i,k) 
-         ! write(iulog,*) "middle layer. env tv:", tv(i,k), "parcel tv:", tpv, "qcond:", qcond, "tp:", tp, "qv:", qv
-         ! write(iulog,*) "do dry convection:", do_dry_conv(i), "do moist convection:", do_moist_conv(i)
-         ! write(iulog,*) " "
-         ! end if
 
          vtemp4(i) = hc(i) - hbs(i,k)
          dz        = pdel(i,k)*rgas*tb(i,k)*rgrav/pmid(i,k)
@@ -717,10 +705,6 @@ subroutine cmfmca(lchnk   ,ncol    , &
                beta(i)   = max(betamn,min(betamx(i), 1.0_r8 + b1/b2))
                if (hbs(i,k-1) <= hb(i,k-1)) beta(i) = 0.0_r8 !if randomly have saturated k-1 do not extend plume - may as well keep in
 
-               ! if (i==1) then
-               !    write(iulog,*) "k:", k, "1st beta guess:", beta(i), "betamx:", betamx(i), "buoyancy estimate:", 1.0_r8 + b1/b2
-               !    ! write(iulog,*) "b1:", b1, "b2:", b2, "buoyancy estimate:", 1.0_r8 + b1/b2
-               ! end if
                !bound maximum beta so eta remains positive (assuming eta positive for beta=0)
                vtemp1(i) = (sc(i) - sbh(i,k+1)) - (sbh(i,k+1) - sc(i))*pdel(i,k)*rpdel(i,k+1)
                vtemp2(i) = sc(i) - sbh(i,k)
@@ -742,9 +726,6 @@ subroutine cmfmca(lchnk   ,ncol    , &
                   end if
                end if
 
-               ! if (i==1) then
-               !    write(iulog,*) "k:", k, "2nd beta guess (+ve eta):", beta(i), "vtemp1:", vtemp1(i), "vtemp2:", vtemp2(i)
-               ! end if
             end do
 !
 ! Second check involves supersaturation of "detrainment layer"
@@ -810,9 +791,6 @@ subroutine cmfmca(lchnk   ,ncol    , &
                      betamx(i) = 0.0_r8
                   end if
                   beta(i) = max(0.0_r8,min(betamx(i),beta(i)))
-                  ! if (i==1) then
-                  !    write(iulog,*) "k:", k, "change on 3rd beta guess (thermo noise):", beta(i)
-                  ! end if
                end if
             end do
 
@@ -873,24 +851,14 @@ subroutine cmfmca(lchnk   ,ncol    , &
                         beta(i)*vtemp3(i))*rpdel(i,k) - (sbh(i,k+1) - sc(i))*rpdel(i,k+1)
             eta(i) = temp1/(temp2*grav*cats)
             tmass = min(pdel(i,k),pdel(i,k+1))*rgrav
-            ! if (i==1) then
-            !    write(iulog,*) "k:", k, "1st eta guess:", eta(i)
-            !    write(iulog,*) "temp1:", temp1, "temp2:", temp2, "gT:", grav*cats, "beta:", beta(i)
-            !    write(iulog,*) " "
-            ! end if
+
             if (eta(i) > tmass*rtdt) eta(i) = 0.99_r8 * tmass*rtdt !completely block convection is it would be too strong?
             if (eta(i) <= 0.0_r8) eta(i) = 0.0_r8
-            ! if (i==1) then
-            !    write(iulog,*) "k:", k, "2nd eta guess:", eta(i), "max allowed:", tmass*rtdt
-            ! end if
             
             ! Check on negative q in top layer (bound beta) - unobjectionable, don't think it needs to change
             if (shc(i)-shbh(i,k) < 0.0_r8 .and. beta(i)*eta(i) /= 0.0_r8) then
                denom = eta(i)*grav*ztodt*(shc(i) - shbh(i,k))*rpdel(i,k-1)
                beta(i) = max(0.0_r8,min(-0.999_r8*shb(i,k-1)/denom,beta(i)))
-               ! if (i==1) then
-               !    write(iulog,*) "k:", k, "negative q in top layer, beta:", beta(i)
-               ! end if
             end if
             
             ! Check on negative q in middle layer (zero eta) - not quite sure why we set to 0, but stick with it
@@ -898,9 +866,6 @@ subroutine cmfmca(lchnk   ,ncol    , &
                      (1.0_r8 - beta(i))*cldwtr(i)*rhlat - beta(i)*(shc(i) - shbh(i,k)))* &
                   rpdel(i,k)
             if (qtest1 <= 0.0_r8) eta(i) = 0.0_r8
-            ! if (i==1) then
-            !    write(iulog,*) "k:", k, "check on negative q in middle layer, eta:", eta(i)
-            ! end if
 
             ! Check on negative q in lower layer (bound eta) - stick with this as well
             fac1 = -(shbh(i,k+1) - shc(i))*rpdel(i,k+1)
@@ -908,15 +873,8 @@ subroutine cmfmca(lchnk   ,ncol    , &
             if (qtest2 < 0.0_r8) then
                eta(i) = 0.99_r8*shb(i,k+1)/(grav*ztodt*fac1)
             end if
-            ! if (i==1) then
-            !    write(iulog,*) "k:", k, "check on negative q in lower layer, eta:", eta(i)
-            ! end if
             etagdt(i) = eta(i)*grav*ztodt
 
-            ! if (i==1) then
-            !    write(iulog,*) "k:", k, "beta:", beta(i), "etagdt:", etagdt(i)
-            !    write(iulog,*) " "
-            ! end if
 
          end do
 !
@@ -1039,21 +997,6 @@ subroutine cmfmca(lchnk   ,ncol    , &
             tb (i,k+1) = tb(i,k+1)  + ds1(i)/cpmixp1
             tb (i,k  ) = tb(i,k  )  + ds2(i)/cpmix
             tb (i,k-1) = tb(i,k-1)  + ds3(i)/cpmixm1
-
-            ! if (i==1) then
-            !    write(iulog,*) " "
-            !    write(iulog,*) "k:", k, "beta:", beta(i), "eta:", eta(i)
-            !    write(iulog,*) "old s k+1:", sb(i,k+1), "new s k+1:", sb(i,k+1)+ds1(i)
-            !    write(iulog,*) "old s k:  ", sb(i,k), "new s k:  ", sb(i,k)+ds2(i)
-            !    write(iulog,*) "old s k-1:", sb(i,k-1), "new s k-1:", sb(i,k-1)+ds3(i)
-            !    write(iulog,*) "old q k+1:", shb(i,k+1), "new q k+1:", shb(i,k+1)+dq1(i)
-            !    write(iulog,*) "old q k:  ", shb(i,k), "new q k:  ", shb(i,k)+dq2(i)
-            !    write(iulog,*) "old q k-1:", shb(i,k-1), "new q k-1:", shb(i,k-1)+dq3(i)
-            ! end if
-            if (dq1(i) > 0.1_r8) write(iulog,*) "lchnk:", lchnk, "i:", i, "k:", k+1, "dq1:", dq1(i)
-            if (dq2(i) > 0.1_r8) write(iulog,*) "lchnk:", lchnk, "i:", i, "k:", k  , "dq2:", dq2(i)
-            if (dq3(i) > 0.1_r8) write(iulog,*) "lchnk:", lchnk, "i:", i, "k:", k-1, "dq3:", dq3(i)
-
 
             shb(i,k+1) = shb(i,k+1) + dq1(i)
             shb(i,k  ) = shb(i,k  ) + dq2(i)
@@ -1417,15 +1360,6 @@ subroutine cmfmca(lchnk   ,ncol    , &
 ! ** apply final thermodynamic tendencies **
 !
 !**BAB don't update input profiles
-               ! do i=1,ncol
-               !    if (i==1) then
-               !       write(iulog,*) " "
-               !       write(iulog,*) "lchnk:", lchnk, "i:", i, "Hack Shallow convection"
-               !       do k=pver,25, -1
-               !          write(iulog,*) "k:", k, "old s:", sb(i,k)/cpres, "new s:", (sb(i,k)+cmfdt(i,k)/rtdt/adjfac)/cpres, "change:", cmfdt(i,k)/rtdt/adjfac/cpres
-               !       end do
-               !    end if
-               ! end do
 ! Set output q tendencies 
       dq(:ncol,:,1 ) = cmfdq(:ncol,:)
       dq(:ncol,:,2:) = (dq(:ncol,:,2:) - q(:ncol,:,2:))/ztodt
